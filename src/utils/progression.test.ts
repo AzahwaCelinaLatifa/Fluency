@@ -12,16 +12,22 @@ import {
 } from './grammarQuiz';
 import {
   buildDemoEnrichmentMap,
-  buildFallbackImageUrls,
+  buildPixabayProxyUrl,
   buildWikimediaSearchUrl,
   ENRICHMENT_CACHE_KEY,
   extractWikimediaThumbUrl,
   getMissingWordsForDay,
-  hashCode,
   sanitizeEnrichmentItem,
   sanitizeIconName,
   sanitizeImageQuery,
 } from './vocabEnrichment';
+import {
+  buildShadowDeck,
+  compareShadowTranscript,
+  detectSentenceTense,
+  recordShadowCompletion,
+  SHADOW_STORAGE_KEY,
+} from './shadow';
 import {
   calculateSpeechMetrics,
   detectBonusWords,
@@ -192,29 +198,21 @@ test('streak counter, speech metrics, bonus words, and demo grader remain accura
   assert.equal(res[0].usedProperly, true);
 });
 
-test('vocab enrichment cache v2 builds prioritized 3-source photo fallback URLs', () => {
+test('vocab enrichment cache v2 uses Pixabay proxy with Wikimedia Commons fallback', () => {
   const sampleWords = course.days[0].words.slice(0, 3);
   assert.equal(ENRICHMENT_CACHE_KEY, 'fluencyos_vocab_enrichment_v2');
   assert.equal(sanitizeIconName('Plane'), 'Plane');
   assert.equal(sanitizeIconName('<script>alert(1)</script>'), 'BookOpen');
 
   assert.equal(sanitizeImageQuery('  Morning-Coffee! Cup Extra Words ', 'coffee'), 'morning coffee');
+  assert.equal(buildPixabayProxyUrl('morning coffee', 'coffee'), '/api/photo?q=morning%20coffee');
   const wikiUrl = buildWikimediaSearchUrl('morning coffee', 'coffee');
   assert.equal(
     wikiUrl,
     'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=3&gsrsearch=morning%20coffee%20filetype%3Abitmap&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*'
   );
-
-  const fallbacks = buildFallbackImageUrls('morning coffee', 'coffee');
-  assert.equal(fallbacks.length, 2);
-  assert.equal(
-    fallbacks[0],
-    `https://loremflickr.com/600/400/morning%20coffee?lock=${Math.abs(hashCode('coffee'))}`
-  );
-  assert.equal(
-    fallbacks[1],
-    'https://image.pollinations.ai/prompt/simple%20clean%20photo%20of%20morning%20coffee?width=600&height=400&nologo=true'
-  );
+  assert.equal(wikiUrl.includes('pollinations'), false);
+  assert.equal(wikiUrl.includes('loremflickr'), false);
 
   const sampleWikiPayload = {
     query: {
@@ -287,4 +285,43 @@ test('vocab enrichment cache v2 builds prioritized 3-source photo fallback URLs'
   assert.ok(demoMap[sampleWords[1].id].visualCue.length > 0);
   assert.ok(demoMap[sampleWords[1].id].imageQuery.length > 0);
   assert.ok(demoMap[sampleWords[1].id].iconName.length > 0);
+});
+
+test('shadow deck extracts active day examples, classifies 5 core tenses, and compares transcripts accurately', () => {
+  assert.equal(SHADOW_STORAGE_KEY, 'fluency_shadow_progress');
+
+  assert.equal(detectSentenceTense('I usually drink coffee every morning.'), 'simple-present');
+  assert.equal(detectSentenceTense('Yesterday I walked to the store.'), 'simple-past');
+  assert.equal(detectSentenceTense('She is reading a book right now.'), 'present-continuous');
+  assert.equal(detectSentenceTense('We will practice tomorrow morning.'), 'simple-future');
+  assert.equal(detectSentenceTense('They have already finished their lesson.'), 'present-perfect');
+
+  const day1 = course.days[0];
+  const deck = buildShadowDeck(day1, {}, 2);
+  assert.ok(deck.length >= 10);
+  assert.ok(deck.some((s) => s.tense === 'simple-present'));
+  assert.ok(deck.some((s) => s.tense === 'simple-past'));
+  assert.ok(deck.some((s) => s.tense === 'present-continuous'));
+  assert.ok(deck.some((s) => s.tense === 'simple-future'));
+  assert.ok(deck.some((s) => s.tense === 'present-perfect'));
+
+  // Case-insensitive & punctuation-insensitive LCS match
+  const diff = compareShadowTranscript(
+    'I usually drink morning coffee, every day!',
+    'i usually drink coffee every day',
+    ['coffee']
+  );
+  assert.equal(diff.totalCount, 7);
+  assert.equal(diff.matchedCount, 6);
+  assert.equal(diff.accuracyPercent, 86);
+  assert.equal(diff.words.find((w) => w.normalized === 'morning')?.matched, false);
+  assert.equal(diff.words.find((w) => w.normalized === 'coffee')?.matched, true);
+  assert.equal(diff.words.find((w) => w.normalized === 'coffee')?.isTarget, true);
+
+  // Daily progress records completion and keeps best score
+  const p1 = recordShadowCompletion({ date: '2026-12-28', completedIds: [], bestScores: {} }, 's1', 72, '2026-12-28');
+  const p2 = recordShadowCompletion(p1, 's1', 90, '2026-12-28');
+  const p3 = recordShadowCompletion(p2, 's1', 60, '2026-12-28');
+  assert.deepEqual(p3.completedIds, ['s1']);
+  assert.equal(p3.bestScores.s1, 90);
 });

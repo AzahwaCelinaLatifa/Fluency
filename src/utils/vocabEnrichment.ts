@@ -59,15 +59,6 @@ export function sanitizeIconName(raw: unknown): EnrichmentIconName {
   return 'BookOpen';
 }
 
-export function hashCode(input: string): number {
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash << 5) - hash + input.charCodeAt(i);
-    hash |= 0;
-  }
-  return hash;
-}
-
 export function loadEnrichmentCache(): Record<string, VocabEnrichment> {
   if (typeof window === 'undefined') return {};
   try {
@@ -112,26 +103,14 @@ export function sanitizeImageQuery(raw: unknown, word: string): string {
   return cleaned.split(' ').slice(0, 2).join(' ').slice(0, 40);
 }
 
+export function buildPixabayProxyUrl(imageQuery: string, word = 'word'): string {
+  const keyword = sanitizeImageQuery(imageQuery, word);
+  return `/api/photo?q=${encodeURIComponent(keyword)}`;
+}
+
 export function buildWikimediaSearchUrl(imageQuery: string, word = 'word'): string {
   const keyword = sanitizeImageQuery(imageQuery, word);
   return `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=3&gsrsearch=${encodeURIComponent(`${keyword} filetype:bitmap`)}&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
-}
-
-export function buildLoremFlickrUrl(imageQuery: string, word: string): string {
-  const keyword = sanitizeImageQuery(imageQuery, word);
-  return `https://loremflickr.com/600/400/${encodeURIComponent(keyword)}?lock=${Math.abs(hashCode(word))}`;
-}
-
-export function buildPollinationsFallbackUrl(imageQuery: string, word: string): string {
-  const keyword = sanitizeImageQuery(imageQuery, word);
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(`simple clean photo of ${keyword}`)}?width=600&height=400&nologo=true`;
-}
-
-export function buildFallbackImageUrls(imageQuery: string, word: string): string[] {
-  return [
-    buildLoremFlickrUrl(imageQuery, word),
-    buildPollinationsFallbackUrl(imageQuery, word),
-  ];
 }
 
 export function isSafeHttpsUrl(value: unknown): value is string {
@@ -179,6 +158,22 @@ export function saveWordImageUrlToCache(wordId: string, imageUrl: string | null)
   saveEnrichmentCache(cache);
 }
 
+export async function fetchPixabayPhotoViaProxy(
+  imageQuery: string,
+  word: string,
+  signal?: AbortSignal
+): Promise<string | null> {
+  try {
+    const endpoint = buildPixabayProxyUrl(imageQuery, word);
+    const response = await fetch(endpoint, { signal });
+    if (!response.ok) return null;
+    const json = (await response.json()) as { url?: unknown };
+    return isSafeHttpsUrl(json?.url) ? json.url.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchWikimediaPhoto(
   imageQuery: string,
   word: string,
@@ -195,6 +190,31 @@ export async function fetchWikimediaPhoto(
   } catch {
     return { status: 'error' };
   }
+}
+
+/**
+ * Resolves ordered photo URLs:
+ * 1. Pixabay (via server-side /api/photo proxy)
+ * 2. Wikimedia Commons API (filetype:bitmap)
+ */
+export async function resolveFlashcardPhotoCandidates(
+  imageQuery: string,
+  word: string,
+  signal?: AbortSignal
+): Promise<string[]> {
+  const results: string[] = [];
+  const pixabayUrl = await fetchPixabayPhotoViaProxy(imageQuery, word, signal);
+  if (signal?.aborted) return [];
+  if (pixabayUrl) {
+    results.push(pixabayUrl);
+    return results;
+  }
+  const wiki = await fetchWikimediaPhoto(imageQuery, word, signal);
+  if (signal?.aborted) return [];
+  if (wiki.status === 'ok') {
+    results.push(wiki.url);
+  }
+  return results;
 }
 
 export function getMissingWordsForDay(

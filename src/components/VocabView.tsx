@@ -457,7 +457,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       </div>
 
                       <div className="flex-1 overflow-y-auto py-1 sm:py-2 my-0.5 flex flex-col items-center text-center justify-center space-y-1.5 sm:space-y-2.5">
-                        {/* Real Stock Photo (Wikimedia Commons -> LoremFlickr -> Pollinations -> icon + Retry) */}
+                        {/* Real Stock Photo (Pixabay proxy -> Wikimedia Commons -> Lucide icon) */}
                         <EnrichmentIllustration
                           key={currentWord.id}
                           wordId={currentWord.id}

@@ -66,6 +66,54 @@ async function startServer() {
     res.json({ ok: true, apiConfigured: Boolean(getGeminiClient()) });
   });
 
+  // Server-side Pixabay photo proxy so PIXABAY_API_KEY never ships to the browser
+  app.get('/api/photo', async (req, res) => {
+    const rawQuery = typeof req.query.q === 'string' ? req.query.q : '';
+    const keyword = rawQuery
+      .replace(/[^a-zA-Z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase()
+      .split(' ')
+      .slice(0, 3)
+      .join(' ')
+      .slice(0, 40);
+
+    if (!keyword) {
+      return res.status(400).json({ configured: false, url: null, error: 'Missing query parameter q.' });
+    }
+
+    const pixabayKey = process.env.PIXABAY_API_KEY?.trim();
+    if (!pixabayKey || pixabayKey === 'MY_PIXABAY_API_KEY') {
+      return res.json({ configured: false, url: null });
+    }
+
+    try {
+      const apiUrl = `https://pixabay.com/api/?key=${encodeURIComponent(pixabayKey)}&q=${encodeURIComponent(keyword)}&image_type=photo&orientation=horizontal&per_page=3&safesearch=true`;
+      const response = await fetch(apiUrl, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) {
+        return res.status(502).json({ configured: true, url: null });
+      }
+      const data = (await response.json()) as {
+        hits?: Array<{ webformatURL?: unknown }>;
+      };
+      const candidate = data.hits?.[0]?.webformatURL;
+      if (typeof candidate === 'string') {
+        try {
+          const parsed = new URL(candidate);
+          if (parsed.protocol === 'https:') {
+            return res.json({ configured: true, url: parsed.toString() });
+          }
+        } catch {
+          // Invalid URL ignored
+        }
+      }
+      return res.json({ configured: true, url: null });
+    } catch {
+      return res.status(502).json({ configured: true, url: null });
+    }
+  });
+
   // Single batched endpoint to enrich up to 20 daily words in English-to-English immersion style
   app.post('/api/enrich-vocab', async (req, res) => {
     try {

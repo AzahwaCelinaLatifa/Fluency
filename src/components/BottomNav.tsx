@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Layers, Map, Mic } from 'lucide-react';
+import { AudioLines, BookOpen, Layers, Map, Mic } from 'lucide-react';
 import { TabKey } from '../types';
 
 interface BottomNavProps {
@@ -15,6 +15,7 @@ const ITEMS: Array<{
   { key: 'path', label: 'Path', Icon: Map },
   { key: 'vocab', label: 'Vocab', Icon: Layers },
   { key: 'grammar', label: 'Grammar', Icon: BookOpen },
+  { key: 'shadow', label: 'Shadow', Icon: AudioLines },
   { key: 'speak', label: 'Speak', Icon: Mic },
 ];
 
@@ -24,7 +25,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
       aria-label="Bottom navigation"
       className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2E8F0] bg-[#FFFFFF] lg:hidden pb-safe"
     >
-      <div className="grid grid-cols-4 h-16">
+      <div className="grid grid-cols-5 h-16">
         {ITEMS.map(({ key, label, Icon }) => {
           const active = activeTab === key;
           return (
@@ -40,10 +41,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 left-5 right-5 h-[3px] rounded-b bg-[#0EA5E9]"
+                  className="absolute top-0 left-2.5 right-2.5 h-[3px] rounded-b bg-[#0EA5E9]"
                 />
               )}
-              <Icon className="h-[21px] w-[21px] stroke-[2.2]" aria-hidden="true" />
+              <Icon className="h-[20px] w-[20px] stroke-[2.2]" aria-hidden="true" />
               <span className="text-[11px] font-bold tracking-tight whitespace-nowrap">
                 {label}
               </span>

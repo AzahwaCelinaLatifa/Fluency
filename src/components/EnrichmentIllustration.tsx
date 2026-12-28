@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -46,8 +46,8 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  buildFallbackImageUrls,
   EnrichmentIconName,
+  fetchPixabayPhotoViaProxy,
   fetchWikimediaPhoto,
   isSafeHttpsUrl,
   sanitizeIconName,
@@ -110,12 +110,11 @@ interface EnrichmentIllustrationProps {
 }
 
 /**
- * Multi-source keyless photo loader:
- * 1. Wikimedia Commons API (bitmap search)
- * 2. LoremFlickr direct photograph
- * 3. Pollinations.ai single on-demand fallback
- * Moves to the next source inside onError, caches the winning loaded URL,
- * and shows the Lucide icon badge + Retry button only if all 3 fail.
+ * Clean photo loader (zero Pollinations.ai references):
+ * 1. Cached URL in localStorage (instant, 0 network requests)
+ * 2. Pixabay API via server-side /api/photo proxy
+ * 3. Wikimedia Commons API (filetype:bitmap) fallback
+ * 4. Lucide icon badge if both sources miss or fail to load
  */
 export const EnrichmentIllustration: React.FC<EnrichmentIllustrationProps> = ({
   wordId,
@@ -130,113 +129,136 @@ export const EnrichmentIllustration: React.FC<EnrichmentIllustrationProps> = ({
   const Icon = ICON_COMPONENTS[safeKey];
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  const fallbackUrls = useMemo(
-    () => buildFallbackImageUrls(imageQuery || word, word),
+  const [sourceStage, setSourceStage] = useState<'idle' | 'pixabay' | 'wikimedia' | 'done'>(
+    isSafeHttpsUrl(cachedImageUrl) ? 'done' : 'idle'
+  );
+  const [imageUrl, setImageUrl] = useState<string | null>(
+    isSafeHttpsUrl(cachedImageUrl) ? cachedImageUrl : null
+  );
+  const [fetching, setFetching] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
+  const triedWikiRef = useRef(false);
+  const activeRunRef = useRef<string | null>(null);
+
+  // Sync valid cached URL if parent updates after mount
+  useEffect(() => {
+    if (retryToken === 0 && isSafeHttpsUrl(cachedImageUrl) && !imageUrl) {
+      setImageUrl(cachedImageUrl);
+      setSourceStage('done');
+      setFailed(false);
+    }
+  }, [cachedImageUrl, retryToken, imageUrl]);
+
+  const loadFromWikimedia = useCallback(
+    async (signal?: AbortSignal) => {
+      if (triedWikiRef.current) {
+        setImageUrl(null);
+        setFailed(true);
+        setFetching(false);
+        setSourceStage('done');
+        return;
+      }
+      triedWikiRef.current = true;
+      setSourceStage('wikimedia');
+      setFetching(true);
+      setImgLoaded(false);
+      const wiki = await fetchWikimediaPhoto(imageQuery || word, word, signal);
+      if (signal?.aborted) return;
+      if (wiki.status === 'ok') {
+        setImageUrl(wiki.url);
+        setFailed(false);
+      } else {
+        setImageUrl(null);
+        setFailed(true);
+      }
+      setFetching(false);
+      setSourceStage('done');
+    },
     [imageQuery, word]
   );
 
-  const buildUniqueList = useCallback(
-    (primary: string | null): string[] => {
-      const list: string[] = [];
-      if (isSafeHttpsUrl(primary)) list.push(primary);
-      for (const u of fallbackUrls) {
-        if (!list.includes(u)) list.push(u);
-      }
-      return list;
-    },
-    [fallbackUrls]
-  );
-
-  const [candidates, setCandidates] = useState<string[]>(() =>
-    isSafeHttpsUrl(cachedImageUrl) ? buildUniqueList(cachedImageUrl) : []
-  );
-  const [candidateIdx, setCandidateIdx] = useState(0);
-  const [resolvingSource1, setResolvingSource1] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [retryToken, setRetryToken] = useState(0);
-  const startedKeyRef = useRef<string | null>(null);
-
-  const currentUrl = candidates[candidateIdx] ?? null;
-  const allFailed =
-    isFlipped && !resolvingSource1 && candidates.length > 0 && candidateIdx >= candidates.length;
-
-  // Sync if a valid cached URL arrives after mount
-  useEffect(() => {
-    if (isSafeHttpsUrl(cachedImageUrl) && candidates.length === 0) {
-      setCandidates(buildUniqueList(cachedImageUrl));
-      setCandidateIdx(0);
-      setImgLoaded(false);
-    }
-  }, [cachedImageUrl, candidates.length, buildUniqueList]);
-
-  // Resolve Source 1 (Wikimedia Commons) when flipped if no cached URL yet
+  // Trigger Pixabay -> Wikimedia lookup when the card is flipped and not cached
   useEffect(() => {
     if (!isFlipped) return;
     if (retryToken === 0 && isSafeHttpsUrl(cachedImageUrl)) return;
 
     const runKey = `${wordId}:${retryToken}`;
-    if (startedKeyRef.current === runKey) return;
-    startedKeyRef.current = runKey;
+    if (activeRunRef.current === runKey) return;
+    activeRunRef.current = runKey;
 
     const controller = new AbortController();
-    setResolvingSource1(true);
+    triedWikiRef.current = false;
+    setFailed(false);
     setImgLoaded(false);
-    setCandidateIdx(0);
+    setImageUrl(null);
+    setFetching(true);
+    setSourceStage('pixabay');
 
-    fetchWikimediaPhoto(imageQuery || word, word, controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        const primary = res.status === 'ok' ? res.url : null;
-        setCandidates(buildUniqueList(primary));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setResolvingSource1(false);
-        }
-      });
+    fetchPixabayPhotoViaProxy(imageQuery || word, word, controller.signal).then((pixabayUrl) => {
+      if (controller.signal.aborted) return;
+      if (pixabayUrl) {
+        setImageUrl(pixabayUrl);
+        setFetching(false);
+        setSourceStage('done');
+      } else {
+        loadFromWikimedia(controller.signal);
+      }
+    });
 
     return () => {
       controller.abort();
     };
-  }, [isFlipped, retryToken, cachedImageUrl, wordId, imageQuery, word, buildUniqueList]);
+  }, [isFlipped, retryToken, cachedImageUrl, wordId, imageQuery, word, loadFromWikimedia]);
 
-  // Check if current candidate finished loading synchronously from browser cache
+  // Handle already-cached browser images synchronously
   useEffect(() => {
-    if (!currentUrl) return;
+    if (!imageUrl) return;
     const img = imgRef.current;
     if (img && img.complete) {
       if (img.naturalWidth > 0) {
         setImgLoaded(true);
-        if (cachedImageUrl !== currentUrl) {
-          onImageResolved(wordId, currentUrl);
+        if (cachedImageUrl !== imageUrl) {
+          onImageResolved(wordId, imageUrl);
         }
+      } else if (!triedWikiRef.current) {
+        loadFromWikimedia();
       } else {
         setImgLoaded(false);
-        setCandidateIdx((prev) => prev + 1);
+        setImageUrl(null);
+        setFailed(true);
       }
     }
-  }, [currentUrl, cachedImageUrl, onImageResolved, wordId]);
+  }, [imageUrl, cachedImageUrl, onImageResolved, wordId, loadFromWikimedia]);
 
   const handleLoad = () => {
     setImgLoaded(true);
-    if (currentUrl && cachedImageUrl !== currentUrl) {
-      onImageResolved(wordId, currentUrl);
+    if (imageUrl && cachedImageUrl !== imageUrl) {
+      onImageResolved(wordId, imageUrl);
     }
   };
 
   const handleError = () => {
     setImgLoaded(false);
-    setCandidateIdx((prev) => prev + 1);
+    if (!triedWikiRef.current) {
+      loadFromWikimedia();
+    } else {
+      setImageUrl(null);
+      setFailed(true);
+    }
   };
 
   const handleRetry = () => {
-    setCandidates([]);
-    setCandidateIdx(0);
+    triedWikiRef.current = false;
+    setFailed(false);
+    setImageUrl(null);
     setImgLoaded(false);
+    setSourceStage('idle');
     setRetryToken((n) => n + 1);
   };
 
-  if (allFailed) {
+  if (failed && !fetching) {
     return (
       <div className="flex w-full h-44 shrink-0 flex-col items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] px-4">
         <div className="flex items-center gap-3">
@@ -260,18 +282,21 @@ export const EnrichmentIllustration: React.FC<EnrichmentIllustrationProps> = ({
   }
 
   return (
-    <div className="relative w-full h-44 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FAF9F6]">
-      {(resolvingSource1 || !imgLoaded) && (
+    <div
+      data-photo-stage={sourceStage}
+      className="relative w-full h-44 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FAF9F6]"
+    >
+      {(fetching || !imgLoaded) && (
         <div
           className="absolute inset-0 animate-pulse bg-[#EFECE6]"
           aria-hidden="true"
         />
       )}
-      {currentUrl && (
+      {imageUrl && (
         <img
-          key={currentUrl}
+          key={imageUrl}
           ref={imgRef}
-          src={currentUrl}
+          src={imageUrl}
           alt={word}
           loading="eager"
           decoding="async"

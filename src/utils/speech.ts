@@ -2,6 +2,20 @@ export function isSpeechSynthesisSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+export function pickPreferredUSVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const usVoices = voices.filter((v) => v.lang.toLowerCase() === 'en-us');
+  const pool = usVoices.length > 0 ? usVoices : voices.filter((v) => v.lang.toLowerCase().startsWith('en-us'));
+  return (
+    pool.find((v) => /google us english/i.test(v.name)) ||
+    pool.find((v) => /samantha/i.test(v.name)) ||
+    pool.find((v) => /microsoft aria/i.test(v.name)) ||
+    pool.find((v) => /natural|neural|aria|jenny/i.test(v.name)) ||
+    pool[0] ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
+    null
+  );
+}
+
 export function speakText(text: string, rate = 0.94): void {
   if (!isSpeechSynthesisSupported() || !text.trim()) return;
   try {
@@ -10,17 +24,63 @@ export function speakText(text: string, rate = 0.94): void {
     utterance.lang = 'en-US';
     utterance.rate = rate;
     utterance.pitch = 1;
-    const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => v.lang === 'en-US' && /natural|samantha|google/i.test(v.name)) ||
-      voices.find((v) => v.lang.startsWith('en-US')) ||
-      voices.find((v) => v.lang.startsWith('en'));
+    const preferred = pickPreferredUSVoice(window.speechSynthesis.getVoices());
     if (preferred) {
       utterance.voice = preferred;
     }
     window.speechSynthesis.speak(utterance);
   } catch {
     // Silently ignore if speech synthesis is blocked
+  }
+}
+
+export function speakUSWithCallbacks(
+  text: string,
+  options: {
+    rate: number;
+    onStart?: (voiceName: string | null) => void;
+    onEnd?: () => void;
+    onError?: () => void;
+  }
+): void {
+  if (!isSpeechSynthesisSupported() || !text.trim()) {
+    options.onError?.();
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = options.rate;
+    utterance.pitch = 1;
+    const preferred = pickPreferredUSVoice(window.speechSynthesis.getVoices());
+    if (preferred) {
+      utterance.voice = preferred;
+    }
+    utterance.onstart = () => options.onStart?.(preferred?.name ?? null);
+    utterance.onend = () => options.onEnd?.();
+    utterance.onerror = () => options.onError?.();
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    options.onError?.();
+  }
+}
+
+export function pauseSpeaking(): void {
+  if (!isSpeechSynthesisSupported()) return;
+  try {
+    window.speechSynthesis.pause();
+  } catch {
+    // ignore
+  }
+}
+
+export function resumeSpeaking(): void {
+  if (!isSpeechSynthesisSupported()) return;
+  try {
+    window.speechSynthesis.resume();
+  } catch {
+    // ignore
   }
 }
 

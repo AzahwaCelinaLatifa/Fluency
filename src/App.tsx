@@ -10,6 +10,7 @@ import { BottomNav } from './components/BottomNav';
 import { PathView } from './components/PathView';
 import { VocabView } from './components/VocabView';
 import { GrammarView } from './components/GrammarView';
+import { ShadowView } from './components/ShadowView';
 import { SpeakView } from './components/SpeakView';
 import { SettingsModal } from './components/SettingsModal';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -176,6 +177,11 @@ export default function App() {
     setProgress((prev) => recordXPAndActivity(prev, 15));
   };
 
+  const handleShadowPracticed = (accuracyPercent: number) => {
+    const xp = accuracyPercent >= 80 ? 10 : 5;
+    setProgress((prev) => recordXPAndActivity(prev, xp));
+  };
+
   const handleToggleDemoMode = (enabled: boolean) => {
     setProgress((prev) => ({ ...prev, demoMode: enabled }));
   };
@@ -255,6 +261,10 @@ export default function App() {
                 onBatchComplete={handleBatchComplete}
                 onOpenSettings={() => setSettingsOpen(true)}
               />
+            )}
+
+            {activeTab === 'shadow' && (
+              <ShadowView day={activeDayObj} onSentencePracticed={handleShadowPracticed} />
             )}
 
             {activeTab === 'speak' && (

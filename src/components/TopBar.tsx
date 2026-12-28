@@ -14,6 +14,7 @@ const DESKTOP_TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'path', label: 'Path' },
   { key: 'vocab', label: 'Vocab' },
   { key: 'grammar', label: 'Grammar' },
+  { key: 'shadow', label: 'Shadow' },
   { key: 'speak', label: 'Speak' },
 ];
 

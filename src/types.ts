@@ -1,6 +1,6 @@
 export type CEFRLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
 
-export type TabKey = 'path' | 'vocab' | 'grammar' | 'speak';
+export type TabKey = 'path' | 'vocab' | 'grammar' | 'shadow' | 'speak';
 
 export type WordType = string;
 
@@ -167,3 +167,42 @@ export interface UserProgress {
   lastActiveDate: string | null;
   demoMode: boolean;
 }
+
+export type ShadowTenseFilter =
+  | 'all'
+  | 'simple-present'
+  | 'simple-past'
+  | 'present-continuous'
+  | 'simple-future'
+  | 'present-perfect';
+
+export type ShadowTenseId = Exclude<ShadowTenseFilter, 'all'>;
+
+export interface ShadowSentenceItem {
+  id: string;
+  text: string;
+  targetWords: string[];
+  tense: ShadowTenseId;
+  source: 'vocab' | 'cache' | 'bank';
+}
+
+export interface ShadowWordResult {
+  word: string;
+  normalized: string;
+  matched: boolean;
+  isTarget: boolean;
+}
+
+export interface ShadowComparisonResult {
+  words: ShadowWordResult[];
+  matchedCount: number;
+  totalCount: number;
+  accuracyPercent: number;
+}
+
+export interface ShadowProgress {
+  date: string;
+  completedIds: string[];
+  bestScores: Record<string, number>;
+}
+
