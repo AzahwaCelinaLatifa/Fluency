@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Fluency — Daily English Habit Builder",
+  "short_name": "Fluency",
+  "description": "Mobile-first English learning PWA with themed vocabulary flashcards, grammar mastery, batch sentence feedback, and an interactive speaking coach.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#22C55E",
+  "background_color": "#FAF9F6",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

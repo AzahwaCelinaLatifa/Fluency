@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "Nunito", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-cream: #FAF9F6;
+  --color-emerald-brand: #22C55E;
+  --color-emerald-depth: #16A34A;
+  --color-sky-brand: #0EA5E9;
+  --color-sky-depth: #0284C7;
+  --color-amber-brand: #F59E0B;
+  --color-amber-depth: #D97706;
+  --color-coral-brand: #EF4444;
+  --color-coral-depth: #DC2626;
+  --color-charcoal: #1E293B;
+  --color-slate-muted: #64748B;
+  --color-border-soft: #E2E8F0;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-body);
+    background-color: #FAF9F6;
+    color: #1E293B;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Smooth 3D flashcard flip */
+.flip-perspective {
+  perspective: 1200px;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Safe area padding helper for notched mobile devices */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner {
+    transition: none;
+  }
+}

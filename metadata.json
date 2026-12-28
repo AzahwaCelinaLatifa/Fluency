@@ -1,0 +1,6 @@
+{
+  "name": "FluencyOS",
+  "description": "Mobile-first English learning PWA for daily habit building with themed vocabulary flashcards, grammar mastery, batch sentence grading, and an interactive speaking coach.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

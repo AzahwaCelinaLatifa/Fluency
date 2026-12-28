@@ -1,0 +1,82 @@
+import { CEFRLevel, VocabDay, VocabWord } from '../types';
+
+function makeB1Words(
+  day: number,
+  raw: Array<[string, VocabWord['type'], CEFRLevel, string, string, string, string]>
+): VocabWord[] {
+  return raw.map(([word, type, cefr, phonetic, meaningId, example, exampleId], idx) => ({
+    id: `d${day}-w${idx + 1}`,
+    word,
+    type,
+    cefr,
+    phonetic,
+    meaningId,
+    example,
+    exampleId,
+  }));
+}
+
+export const VOCAB_B1_DAYS: VocabDay[] = [
+  {
+    day: 14,
+    level: 'B1',
+    title: 'Career & Interviews',
+    subtitleId: 'Menjelaskan pengalaman dan wawancara kerja',
+    scenarioPrompt: 'Practice answering interview questions about strengths, teamwork, and achievements.',
+    speakingStarter: 'Pretend I am your interviewer: what is one strength you are proud of bringing to a team?',
+    iconName: 'Award',
+    words: makeB1Words(14, [
+      ['career', 'noun', 'B1', '/kəˈrɪər/', 'karier', 'Her career began at a small neighborhood bookshop.', 'Kariernya dimulai di sebuah toko buku kecil di lingkungan sekitar.'],
+      ['interview', 'noun', 'B1', '/ˈɪntərvjuː/', 'wawancara', 'I prepared three concise stories for the interview.', 'Saya menyiapkan tiga cerita singkat untuk wawancara kerja.'],
+      ['experience', 'noun', 'B1', '/ɪkˈspɪəriəns/', 'pengalaman', 'He gained practical experience working with clients.', 'Dia mendapat pengalaman nyata saat bekerja dengan klien.'],
+      ['strength', 'noun', 'B1', '/streŋθ/', 'kelebihan / kekuatan', 'My biggest strength is solving problems step by step.', 'Kelebihan terbesar saya adalah memecahkan masalah bertahap.'],
+      ['achievement', 'noun', 'B1', '/əˈtʃiːvmənt/', 'pencapaian', 'Shipping that project early was a proud achievement.', 'Menyelesaikan proyek lebih cepat adalah pencapaian membanggakan.'],
+      ['responsibility', 'noun', 'B1', '/rɪˌspɒnsəˈbɪləti/', 'tanggung jawab', 'Reviewing weekly reports is my core responsibility.', 'Meninjau laporan mingguan adalah tanggung jawab utama saya.'],
+      ['opportunity', 'noun', 'B1', '/ˌɒpərˈtjuːnəti/', 'kesempatan', 'This role offers a great opportunity to lead small projects.', 'Peran ini memberi kesempatan bagus untuk memimpin proyek kecil.'],
+      ['qualified', 'adjective', 'B1', '/ˈkwɒlɪfaɪd/', 'memenuhi syarat', 'She is well qualified for the regional manager position.', 'Dia sangat memenuhi syarat untuk posisi manajer regional.'],
+      ['employer', 'noun', 'B1', '/ɪmˈplɔɪər/', 'pemberi kerja', 'A supportive employer encourages honest communication.', 'Pemberi kerja yang suportif mendorong komunikasi yang jujur.'],
+      ['candidate', 'noun', 'B1', '/ˈkændɪdət/', 'kandidat', 'Every candidate completed a short writing exercise.', 'Setiap kandidat menyelesaikan latihan menulis singkat.'],
+      ['colleague', 'noun', 'B1', '/ˈkɒliːɡ/', 'rekan kerja', 'My colleague shared helpful notes before the call.', 'Rekan kerja saya membagikan catatan berguna sebelum panggilan.'],
+      ['manager', 'noun', 'B1', '/ˈmænɪdʒər/', 'manajer', 'Our manager values clarity over long presentations.', 'Manajer kami menghargai kejelasan daripada presentasi panjang.'],
+      ['feedback', 'noun', 'B1', '/ˈfiːdbæk/', 'umpan balik', 'Honest feedback helps teams fix blind spots early.', 'Umpan balik jujur membantu tim memperbaiki kekurangan lebih awal.'],
+      ['reliable', 'adjective', 'B1', '/rɪˈlaɪəbl/', 'dapat diandalkan', 'Clients always remember a reliable partner.', 'Klien selalu mengingat rekan kerja yang dapat diandalkan.'],
+      ['leadership', 'noun', 'B1', '/ˈliːdərʃɪp/', 'kepemimpinan', 'Good leadership starts by listening carefully.', 'Kepemimpinan yang baik dimulai dari mendengarkan dengan saksama.'],
+      ['salary', 'noun', 'B1', '/ˈsæləri/', 'gaji', 'They discussed the monthly salary openly at the end.', 'Mereka membahas gaji bulanan secara terbuka di akhir sesi.'],
+      ['apply', 'verb', 'B1', '/əˈplaɪ/', 'melamar / mendaftar', 'I decided to apply for the summer training program.', 'Saya memutuskan melamar program pelatihan musim panas.'],
+      ['promote', 'verb', 'B1', '/prəˈməʊt/', 'mempromosikan / naik jabatan', 'The company plans to promote two senior designers.', 'Perusahaan berencana mempromosikan dua desainer senior.'],
+      ['solve', 'verb', 'B1', '/sɒlv/', 'memecahkan masalah', 'We worked late once to solve a tricky payment bug.', 'Kami lembur sekali untuk memecahkan kendala pembayaran.'],
+      ['impact', 'noun', 'B1', '/ˈɪmpækt/', 'dampak', 'Measure the real impact of your work on users.', 'Ukur dampak nyata pekerjaanmu terhadap pengguna.'],
+    ]),
+  },
+  {
+    day: 15,
+    level: 'B1',
+    title: 'Technology & Opinions',
+    subtitleId: 'Menyampaikan opini tentang teknologi',
+    scenarioPrompt: 'Express balanced opinions about digital habits, privacy, automation, and modern tools.',
+    speakingStarter: 'In your opinion, how has technology changed the way you learn or work every day?',
+    iconName: 'Cpu',
+    words: makeB1Words(15, [
+      ['technology', 'noun', 'B1', '/tekˈnɒlədʒi/', 'teknologi', 'Simple technology can save hours of manual work.', 'Teknologi sederhana bisa menghemat berjam-jam kerja manual.'],
+      ['convenient', 'adjective', 'B1', '/kənˈviːniənt/', 'praktis / nyaman', 'Mobile banking is convenient when paying small bills.', 'Perbankan seluler sangat praktis saat membayar tagihan kecil.'],
+      ['benefit', 'noun', 'B1', '/ˈbenɪfɪt/', 'manfaat', 'Instant notes are a major benefit of digital tools.', 'Catatan instan adalah manfaat besar dari alat digital.'],
+      ['drawback', 'noun', 'B1', '/ˈdrɔːbæk/', 'kekurangan', 'One drawback of constant messaging is distraction.', 'Satu kekurangan pesan terus-menerus adalah gangguan fokus.'],
+      ['privacy', 'noun', 'B1', '/ˈprɪvəsi/', 'privasi', 'Online privacy matters more as apps collect data.', 'Privasi daring semakin penting karena aplikasi mengumpulkan data.'],
+      ['efficient', 'adjective', 'B1', '/ɪˈfɪʃnt/', 'efisien', 'Shared templates make weekly reporting more efficient.', 'Templat bersama membuat pelaporan mingguan lebih efisien.'],
+      ['opinion', 'noun', 'B1', '/əˈpɪnjən/', 'pendapat', 'In my opinion, offline breaks improve creativity.', 'Menurut pendapat saya, jeda luring meningkatkan kreativitas.'],
+      ['agree', 'verb', 'B1', '/əˈɡriː/', 'setuju', 'I agree that young learners need clear screen limits.', 'Saya setuju bahwa pelajar muda butuh batas layar yang jelas.'],
+      ['disagree', 'verb', 'B1', '/ˌdɪsəˈɡriː/', 'tidak setuju', 'I respectfully disagree with banning laptops in class.', 'Saya dengan hormat tidak setuju melarang laptop di kelas.'],
+      ['recommend', 'verb', 'B1', '/ˌrekəˈmend/', 'menyarankan', 'I recommend turning off non-essential phone alerts.', 'Saya menyarankan mematikan notifikasi ponsel yang tidak penting.'],
+      ['concern', 'noun', 'B1', '/kənˈsɜːrn/', 'kekhawatiran', 'Battery waste remains a growing concern worldwide.', 'Limbah baterai tetap menjadi kekhawatiran yang meningkat di dunia.'],
+      ['device', 'noun', 'B1', '/dɪˈvaɪs/', 'perangkat', 'Keep every work device updated for safety.', 'Jaga setiap perangkat kerja tetap diperbarui demi keamanan.'],
+      ['software', 'noun', 'B1', '/ˈsɒftweər/', 'perangkat lunak', 'Clean software should feel fast and easy to learn.', 'Perangkat lunak yang baik harus terasa cepat dan mudah dipelajari.'],
+      ['update', 'verb', 'B1', '/ʌpˈdeɪt/', 'memperbarui', 'Please update the app before starting the meeting.', 'Tolong perbarui aplikasi sebelum memulai rapat.'],
+      ['feature', 'noun', 'B1', '/ˈfiːtʃər/', 'fitur', 'Voice dictation is the most helpful feature here.', 'Dikte suara adalah fitur paling membantu di sini.'],
+      ['balance', 'noun', 'B1', '/ˈbæləns/', 'keseimbangan', 'Finding a healthy digital balance takes daily care.', 'Menemukan keseimbangan digital yang sehat butuh perhatian harian.'],
+      ['modern', 'adjective', 'B1', '/ˈmɒdərn/', 'modern', 'Modern classrooms combine printed books and audio.', 'Ruang kelas modern menggabungkan buku cetak dan audio.'],
+      ['digital', 'adjective', 'B1', '/ˈdɪdʒɪtl/', 'digital', 'Digital libraries let students read anywhere.', 'Perpustakaan digital memungkinkan siswa membaca di mana saja.'],
+      ['debate', 'noun', 'B1', '/dɪˈbeɪt/', 'perdebatan', 'There is a lively debate about remote work policies.', 'Ada perdebatan hangat tentang kebijakan kerja jarak jauh.'],
+      ['conclude', 'verb', 'B1', '/kənˈkluːd/', 'menyimpulkan', 'To conclude, useful tools should serve human habits.', 'Sebagai kesimpulan, alat berguna harus melayani kebiasaan manusia.'],
+    ]),
+  },
+];
