@@ -61,6 +61,21 @@ export function normalizeSentenceKey(text: string): string {
     .trim();
 }
 
+/**
+ * Strips Oxford dictionary glosses such as `(= brown clothes do not)` or `(informal)`,
+ * bracketed notes `[...]`, and stray `=` signs so Shadow cards, speech synthesis,
+ * and word-by-word accuracy comparison only use clean spoken English.
+ */
+export function cleanShadowSentence(text: string): string {
+  return text
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\s*\[[^\]]*\]/g, '')
+    .replace(/=/g, ' ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function detectSentenceTense(sentence: string): ShadowTenseId {
   const s = sentence.toLowerCase();
 
@@ -144,7 +159,7 @@ export function buildShadowDeck(
     source: 'vocab' | 'cache' | 'bank',
     forcedTense?: ShadowTenseId
   ) => {
-    const trimmed = text.replace(/\s+/g, ' ').trim();
+    const trimmed = cleanShadowSentence(text);
     if (!trimmed || trimmed.split(' ').length < 3 || trimmed.length > 140) return;
     const key = normalizeSentenceKey(trimmed);
     if (!key || seenSentences.has(key)) return;
@@ -223,7 +238,8 @@ export function compareShadowTranscript(
   spokenTranscript: string,
   targetWords: string[] = []
 ): ShadowComparisonResult {
-  const displayTokens = targetSentence.trim().split(/\s+/).filter(Boolean);
+  const cleanedTarget = cleanShadowSentence(targetSentence);
+  const displayTokens = cleanedTarget.split(/\s+/).filter(Boolean);
   const targetNorms = displayTokens.map(normalizeWordToken);
   const spokenNorms = spokenTranscript
     .trim()

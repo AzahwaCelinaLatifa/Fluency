@@ -11,14 +11,22 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import { SentenceFeedbackItem, VocabDay, VocabEnrichment, VocabWord } from '../types';
+import { DefinitionCacheEntry, SentenceFeedbackItem, VocabDay, VocabEnrichment, VocabWord } from '../types';
 import { getDayMastery, gradeSentencesDemo } from '../utils/progression';
 import {
   buildDemoEnrichmentMap,
+  DICTIONARY_TIMEOUT_MS,
+  fetchDictionaryDefinition,
+  getCardDefinitionDisplay,
   getMissingWordsForDay,
+  isGenericPlaceholderDefinition,
+  isValidDefinition,
+  loadDefinitionCache,
   loadEnrichmentCache,
+  normalizeDefKey,
   sanitizeEnrichmentItem,
   saveEnrichmentCache,
+  saveWordDefinitionToCache,
   saveWordImageUrlToCache,
 } from '../utils/vocabEnrichment';
 import {
@@ -73,7 +81,14 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const [isFlipped, setIsFlipped] = useState(false);
   const [audioSupported] = useState(() => isSpeechSynthesisSupported());
 
-  // English-to-English enrichment cache
+  // Fast dictionary definition cache (fluency_def_cache) + English-to-English enrichment cache
+  const [defCache, setDefCache] = useState<Record<string, DefinitionCacheEntry>>(() =>
+    loadDefinitionCache()
+  );
+  const [defLoadingKeys, setDefLoadingKeys] = useState<Record<string, boolean>>({});
+  const defInFlightRef = useRef<Set<string>>(new Set());
+  const defAttemptedRef = useRef<Set<string>>(new Set());
+
   const [enrichmentMap, setEnrichmentMap] = useState<Record<string, VocabEnrichment>>(() =>
     loadEnrichmentCache()
   );
@@ -179,22 +194,155 @@ export const VocabView: React.FC<VocabViewProps> = ({
     };
   }, []);
 
+  const fetchAndCacheWordDefinition = useCallback(
+    async (word: VocabWord, signal?: AbortSignal) => {
+      const key = normalizeDefKey(word.word);
+      if (!key) return;
+
+      const latestDefCache = loadDefinitionCache();
+      if (latestDefCache[key] && isValidDefinition(latestDefCache[key].definition)) {
+        setDefCache((prev) => (prev[key] ? prev : { ...prev, [key]: latestDefCache[key] }));
+        return;
+      }
+
+      if (defInFlightRef.current.has(key) || defAttemptedRef.current.has(key)) return;
+      defInFlightRef.current.add(key);
+      defAttemptedRef.current.add(key);
+      setDefLoadingKeys((prev) => ({ ...prev, [key]: true }));
+
+      try {
+        const entry = await fetchDictionaryDefinition(word, DICTIONARY_TIMEOUT_MS, signal);
+        if (signal?.aborted) return;
+        if (entry && isValidDefinition(entry.definition)) {
+          const updatedCache = saveWordDefinitionToCache(entry);
+          setDefCache(updatedCache);
+          setEnrichmentMap((prev) => {
+            const existing = prev[word.id];
+            if (!existing) return prev;
+            const currentDef = existing.definition || existing.simpleDefinition || '';
+            if (currentDef && !isGenericPlaceholderDefinition(currentDef)) {
+              return prev;
+            }
+            const next = {
+              ...prev,
+              [word.id]: {
+                ...existing,
+                definition: entry.definition,
+                simpleDefinition: entry.definition,
+              },
+            };
+            saveEnrichmentCache(next);
+            return next;
+          });
+        }
+      } finally {
+        defInFlightRef.current.delete(key);
+        setDefLoadingKeys((prev) => {
+          if (!prev[key]) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
+    },
+    []
+  );
+
+  // Prefetch definitions for the active day's words from api.dictionaryapi.dev (fast ~75ms/word)
+  useEffect(() => {
+    const controller = new AbortController();
+    defAttemptedRef.current.clear();
+    const cleaned = loadDefinitionCache();
+    setDefCache(cleaned);
+
+    const missingDefs = day.words.filter((w) => {
+      const k = normalizeDefKey(w.word);
+      return !cleaned[k] || !isValidDefinition(cleaned[k].definition);
+    });
+
+    if (missingDefs.length > 0) {
+      let cursor = 0;
+      const workerCount = Math.min(3, missingDefs.length);
+      const runWorker = async () => {
+        while (!controller.signal.aborted && cursor < missingDefs.length) {
+          const target = missingDefs[cursor++];
+          await fetchAndCacheWordDefinition(target, controller.signal);
+        }
+      };
+      for (let i = 0; i < workerCount; i++) {
+        void runWorker();
+      }
+    }
+
+    return () => {
+      controller.abort();
+    };
+  }, [day.day, day.words, fetchAndCacheWordDefinition]);
+
   const currentWord = useMemo(() => {
     if (queueIds.length === 0) return null;
     return day.words.find((w) => w.id === queueIds[0]) ?? null;
   }, [queueIds, day.words]);
 
+  // Ensure the active flashcard always triggers an immediate lookup if missing in cache
+  useEffect(() => {
+    if (!currentWord) return;
+    const key = normalizeDefKey(currentWord.word);
+    if (!defCache[key] || !isValidDefinition(defCache[key].definition)) {
+      void fetchAndCacheWordDefinition(currentWord);
+    }
+  }, [currentWord, defCache, fetchAndCacheWordDefinition]);
+
   const currentEnrichment = useMemo(() => {
     if (!currentWord) return null;
     const cached = enrichmentMap[currentWord.id];
     if (cached) return cached;
-    // Clean English-only immediate fallback while batch loads or if offline
     return sanitizeEnrichmentItem(null, currentWord);
   }, [currentWord, enrichmentMap]);
 
+  const currentDefEntry = useMemo(() => {
+    if (!currentWord) return undefined;
+    return defCache[normalizeDefKey(currentWord.word)];
+  }, [currentWord, defCache]);
+
+  const isCurrentDefLoading = useMemo(() => {
+    if (!currentWord) return false;
+    return Boolean(defLoadingKeys[normalizeDefKey(currentWord.word)]);
+  }, [currentWord, defLoadingKeys]);
+
+  const currentDefDisplay = useMemo(() => {
+    if (!currentWord) return null;
+    return getCardDefinitionDisplay(
+      currentWord,
+      currentDefEntry,
+      currentEnrichment ?? undefined,
+      isCurrentDefLoading
+    );
+  }, [currentWord, currentDefEntry, currentEnrichment, isCurrentDefLoading]);
+
+  const activeSynonyms = useMemo(() => {
+    if (currentEnrichment && currentEnrichment.synonyms.length > 0) {
+      return currentEnrichment.synonyms;
+    }
+    if (currentDefEntry?.synonyms && currentDefEntry.synonyms.length > 0) {
+      return currentDefEntry.synonyms;
+    }
+    return [];
+  }, [currentEnrichment, currentDefEntry]);
+
   const cachedCount = useMemo(
-    () => day.words.filter((w) => Boolean(enrichmentMap[w.id])).length,
-    [day.words, enrichmentMap]
+    () =>
+      day.words.filter((w) => {
+        const d = defCache[normalizeDefKey(w.word)];
+        const e = enrichmentMap[w.id];
+        return (
+          (d && isValidDefinition(d.definition)) ||
+          (e &&
+            (isValidDefinition(e.definition) || isValidDefinition(e.simpleDefinition)) &&
+            !isGenericPlaceholderDefinition(e.definition || e.simpleDefinition))
+        );
+      }).length,
+    [day.words, defCache, enrichmentMap]
   );
 
   const handleImageResolved = useCallback((wordId: string, imageUrl: string | null) => {
@@ -327,10 +475,10 @@ export const VocabView: React.FC<VocabViewProps> = ({
       {/* Header + Segmented Switch */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 mb-3.5 sm:mb-6">
         <div>
-          <div className="text-xs font-bold text-[#64748B] tabular-nums">
+          <div className="text-xs font-semibold text-[#64748B] tabular-nums">
             Day {day.day} · {day.level} · {mastery.masteredCount}/{mastery.totalCount}
           </div>
-          <h1 className="mt-0.5 font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#1E293B]">
+          <h1 className="mt-0.5 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E293B]">
             {day.title}
           </h1>
         </div>
@@ -338,16 +486,16 @@ export const VocabView: React.FC<VocabViewProps> = ({
         <div
           role="tablist"
           aria-label="Vocabulary practice mode"
-          className="grid grid-cols-2 p-1 rounded-xl bg-[#EFECE6] border border-[#E2E8F0] w-full sm:w-72 shrink-0"
+          className="grid grid-cols-2 p-1 rounded-xl bg-[#EAE8E1] border border-[#E2E8F0] w-full sm:w-72 shrink-0"
         >
           <button
             type="button"
             role="tab"
             aria-selected={subMode === 'cards'}
             onClick={() => onChangeSubMode('cards')}
-            className={`min-h-[38px] sm:min-h-[40px] rounded-lg text-sm font-bold transition whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] sm:min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer ${
               subMode === 'cards'
-                ? 'bg-[#FFFFFF] text-[#1E293B] border border-[#E2E8F0]'
+                ? 'bg-[#FFFFFF] text-[#16A34A] border border-[#E2E8F0]'
                 : 'text-[#64748B] hover:text-[#1E293B]'
             }`}
           >
@@ -358,9 +506,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
             role="tab"
             aria-selected={subMode === 'sentences'}
             onClick={() => onChangeSubMode('sentences')}
-            className={`min-h-[38px] sm:min-h-[40px] rounded-lg text-sm font-bold transition whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] sm:min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer ${
               subMode === 'sentences'
-                ? 'bg-[#FFFFFF] text-[#1E293B] border border-[#E2E8F0]'
+                ? 'bg-[#FFFFFF] text-[#16A34A] border border-[#E2E8F0]'
                 : 'text-[#64748B] hover:text-[#1E293B]'
             }`}
           >
@@ -376,13 +524,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
             <div className="mb-1.5 sm:mb-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#64748B] tabular-nums">
               <span>{mastery.percent}% mastered</span>
               <span className="flex items-center gap-2">
-                {enriching && (
+                {(enriching || Object.keys(defLoadingKeys).length > 0) && cachedCount < day.words.length && (
                   <span className="inline-flex items-center gap-1 text-[#0EA5E9]">
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                     Loading definitions
                   </span>
                 )}
-                {!enriching && enrichError && (
+                {!enriching && Object.keys(defLoadingKeys).length === 0 && enrichError && cachedCount < day.words.length && (
                   <button
                     type="button"
                     onClick={() => runEnrichmentForDay(true)}
@@ -391,16 +539,16 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     Retry definitions
                   </button>
                 )}
-                {!enriching && !enrichError && (
+                {!(enriching || Object.keys(defLoadingKeys).length > 0) && (!enrichError || cachedCount === day.words.length) && (
                   <span>{cachedCount}/{day.words.length} ready</span>
                 )}
                 <span>·</span>
                 <span>{queueIds.length} left</span>
               </span>
             </div>
-            <div className="mb-2.5 sm:mb-5 h-2.5 sm:h-3 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+            <div className="mb-2.5 sm:mb-5 h-2 w-full rounded-full bg-[#E5E1D8] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#22C55E] transition-[width] duration-300"
+                className="h-full rounded-full bg-[#16A34A] transition-[width] duration-500"
                 style={{ width: `${mastery.percent}%` }}
               />
             </div>
@@ -410,9 +558,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
                 <div className="flip-perspective h-[460px] sm:h-[520px] w-full">
                   <div className={`flip-card-inner ${isFlipped ? 'is-flipped' : ''}`}>
                     {/* Front Face */}
-                    <div className="flip-card-face rounded-3xl border-2 border-[#E2E8F0] border-b-[4px] bg-[#FFFFFF] p-5 sm:p-8 flex flex-col justify-between">
+                    <div className="flip-card-face rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-8 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#64748B]">
+                        <span className="text-xs font-semibold text-[#64748B]">
                           {currentWord.type} · {currentWord.cefr} · {currentWord.phonetic}
                         </span>
                         <button
@@ -423,15 +571,15 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           }}
                           disabled={!audioSupported}
                           aria-label={`Listen to ${currentWord.word}`}
-                          className="flex h-10 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#E2E8F0] border-b-[3px] bg-[#FAF9F6] px-3 text-xs font-bold text-[#0EA5E9] hover:border-[#BAE6FD] active:translate-y-0.5 disabled:opacity-50 cursor-pointer"
+                          className="flex h-10 min-w-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#E2E8F0] bg-[#FAF9F6] px-3 text-xs font-bold text-[#1E293B] hover:border-[#16A34A] active:scale-95 disabled:opacity-50 transition cursor-pointer"
                         >
-                          <Volume2 className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
+                          <Volume2 className="h-4 w-4 text-[#16A34A] stroke-[2.3]" aria-hidden="true" />
                           <span>Listen</span>
                         </button>
                       </div>
 
                       <div className="text-center py-6">
-                        <div className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-[#1E293B]">
+                        <div className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#1E293B]">
                           {currentWord.word}
                         </div>
                       </div>
@@ -439,16 +587,16 @@ export const VocabView: React.FC<VocabViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsFlipped(true)}
-                        className="w-full min-h-[48px] rounded-xl border-2 border-[#0EA5E9] border-b-[3px] border-b-[#0284C7] bg-[#F0F9FF] text-sm font-extrabold text-[#0284C7] active:border-b-2 active:translate-y-0.5 transition cursor-pointer"
+                        className="w-full min-h-[50px] rounded-2xl bg-[#22C55E] border-b-[4px] border-[#16A34A] text-sm font-extrabold text-white active:border-b-0 active:translate-y-[4px] transition cursor-pointer"
                       >
                         Flip Card
                       </button>
                     </div>
 
                     {/* Back Face: English-to-English Immersion */}
-                    <div className="flip-card-face flip-card-back rounded-3xl border-2 border-[#0EA5E9] border-b-[4px] border-b-[#0284C7] bg-[#FFFFFF] p-3.5 sm:p-6 flex flex-col justify-between">
+                    <div className="flip-card-face flip-card-back rounded-3xl border-2 border-[#BBF7D0] bg-[#FFFFFF] p-3.5 sm:p-6 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-2 shrink-0">
-                        <span className="text-xs font-bold text-[#0EA5E9]">
+                        <span className="text-xs font-bold text-[#16A34A]">
                           {currentWord.word} · {currentWord.type}
                         </span>
                         <span className="text-xs font-medium text-[#64748B]">
@@ -456,7 +604,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
                         </span>
                       </div>
 
-                      <div className="flex-1 overflow-y-auto py-1 sm:py-2 my-0.5 flex flex-col items-center text-center justify-center space-y-1.5 sm:space-y-2.5">
+                      <div className="flex-1 overflow-y-auto py-1 sm:py-2 my-0.5 flex flex-col items-center text-center justify-center space-y-2 sm:space-y-2.5">
                         {/* Real Stock Photo (Pixabay proxy -> Wikimedia Commons -> Lucide icon) */}
                         <EnrichmentIllustration
                           key={currentWord.id}
@@ -469,15 +617,31 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           onImageResolved={handleImageResolved}
                         />
 
-                        {/* Simple English Definition */}
-                        <p className="font-display text-sm sm:text-lg font-extrabold text-[#1E293B] leading-snug max-w-md">
-                          {currentEnrichment.simpleDefinition}
-                        </p>
+                        {/* Always-Visible Definition Section */}
+                        <div
+                          data-definition-status={currentDefDisplay?.status ?? 'loading'}
+                          className="w-full max-w-md px-1"
+                        >
+                          {currentDefDisplay?.status === 'loading' ? (
+                            <p className="inline-flex items-center justify-center gap-1.5 text-sm sm:text-base font-semibold text-[#64748B]">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0EA5E9]" aria-hidden="true" />
+                              <span>Loading definition...</span>
+                            </p>
+                          ) : currentDefDisplay?.status === 'fallback' ? (
+                            <p className="text-sm sm:text-base font-semibold text-[#475569] leading-snug">
+                              {currentDefDisplay.text}
+                            </p>
+                          ) : (
+                            <p className="font-display text-sm sm:text-base font-extrabold text-[#1E293B] leading-snug">
+                              {currentDefDisplay?.text || `${currentWord.type} — "${currentWord.example}"`}
+                            </p>
+                          )}
+                        </div>
 
                         {/* Example Sentence with Audio */}
                         <div className="w-full rounded-2xl border border-[#E2E8F0] bg-[#FAF9F6] p-2.5 sm:p-3 text-left">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs sm:text-sm font-bold text-[#1E293B] leading-snug">
+                            <p className="text-xs sm:text-sm font-semibold text-[#1E293B] leading-snug">
                               {currentEnrichment.exampleEn}
                             </p>
                             <button
@@ -485,20 +649,20 @@ export const VocabView: React.FC<VocabViewProps> = ({
                               onClick={() => speakText(currentEnrichment.exampleEn)}
                               disabled={!audioSupported}
                               aria-label="Listen to example sentence"
-                              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] text-[#0EA5E9] hover:border-[#BAE6FD] cursor-pointer disabled:opacity-50"
+                              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] text-[#16A34A] hover:border-[#16A34A] cursor-pointer disabled:opacity-50"
                             >
-                              <Volume2 className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
+                              <Volume2 className="h-4 w-4 stroke-[2.3]" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
 
-                        {/* Synonym Pill Badges */}
-                        {currentEnrichment.synonyms.length > 0 && (
+                        {/* Synonym Badges */}
+                        {activeSynonyms.length > 0 && (
                           <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
-                            {currentEnrichment.synonyms.map((syn) => (
+                            {activeSynonyms.map((syn) => (
                               <span
                                 key={syn}
-                                className="inline-flex items-center rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-0.5 text-xs font-bold text-[#0284C7]"
+                                className="inline-flex items-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-bold text-[#16A34A]"
                               >
                                 {syn}
                               </span>
@@ -528,9 +692,9 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   <button
                     type="button"
                     onClick={handleNeedsReview}
-                    className="flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[52px] rounded-2xl border-2 border-[#FDE68A] border-b-[4px] border-b-[#F59E0B] bg-[#FFFBEB] px-3 sm:px-4 text-sm font-extrabold text-[#B45309] active:border-b-2 active:translate-y-0.5 transition cursor-pointer"
+                    className="flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[52px] rounded-2xl border-2 border-[#FDE68A] border-b-[4px] border-b-[#F59E0B] bg-[#FFFBEB] px-3 sm:px-4 text-sm font-extrabold text-[#B45309] active:border-b-2 active:translate-y-[2px] transition cursor-pointer"
                   >
-                    <RotateCcw className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+                    <RotateCcw className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
                     <span>Needs Review</span>
                   </button>
                   <button
@@ -538,31 +702,31 @@ export const VocabView: React.FC<VocabViewProps> = ({
                     onClick={handleMastered}
                     className="flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[52px] rounded-2xl bg-[#22C55E] border-b-[4px] border-[#16A34A] px-3 sm:px-4 text-sm font-extrabold text-white active:border-b-0 active:translate-y-[4px] transition cursor-pointer"
                   >
-                    <Check className="h-5 w-5 stroke-[2.8]" aria-hidden="true" />
+                    <Check className="h-5 w-5 stroke-[2.6]" aria-hidden="true" />
                     <span>Mastered</span>
                   </button>
                 </div>
               </>
             ) : (
-              <div className="rounded-3xl border-2 border-[#22C55E]/60 bg-[#FFFFFF] p-8 text-center">
+              <div className="rounded-3xl border-2 border-[#BBF7D0] bg-[#FFFFFF] p-8 text-center">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFCE7] text-[#16A34A]">
                   <CheckCircle2 className="h-8 w-8 stroke-[2.2]" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 font-display text-2xl font-extrabold text-[#1E293B]">
+                <h2 className="mt-4 font-display text-2xl sm:text-3xl font-extrabold text-[#1E293B]">
                   Deck Complete
                 </h2>
                 <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
                   <button
                     type="button"
                     onClick={() => onChangeSubMode('sentences')}
-                    className="min-h-[48px] rounded-xl bg-[#0EA5E9] border-b-[3px] border-[#0284C7] px-6 text-sm font-extrabold text-white cursor-pointer"
+                    className="min-h-[48px] rounded-2xl bg-[#22C55E] border-b-[4px] border-[#16A34A] px-6 text-sm font-extrabold text-white active:border-b-0 active:translate-y-[4px] transition cursor-pointer"
                   >
                     Sentence Test
                   </button>
                   <button
                     type="button"
                     onClick={handleRestartDeck}
-                    className="min-h-[48px] rounded-xl border-2 border-[#E2E8F0] border-b-[3px] bg-[#FAF9F6] px-6 text-sm font-bold text-[#1E293B] cursor-pointer"
+                    className="min-h-[48px] rounded-2xl border-2 border-[#E2E8F0] bg-[#FAF9F6] px-6 text-sm font-bold text-[#1E293B] cursor-pointer"
                   >
                     Review Again
                   </button>
@@ -573,7 +737,7 @@ export const VocabView: React.FC<VocabViewProps> = ({
 
           {/* Right Column: Complete Word Reference List */}
           <aside className="lg:col-span-5">
-            <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5">
+            <div className="rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5">
               <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
                 <h2 className="font-display text-base font-extrabold text-[#1E293B]">
                   Words ({day.words.length})
@@ -584,6 +748,13 @@ export const VocabView: React.FC<VocabViewProps> = ({
                   const isDone = masteredSet.has(w.id);
                   const needsRev = !isDone && reviewSet.has(w.id);
                   const enriched = enrichmentMap[w.id];
+                  const defEntry = defCache[normalizeDefKey(w.word)];
+                  const rowDefDisplay = getCardDefinitionDisplay(
+                    w,
+                    defEntry,
+                    enriched,
+                    Boolean(defLoadingKeys[normalizeDefKey(w.word)])
+                  );
                   return (
                     <li key={w.id} className="flex items-center justify-between gap-3 py-2.5">
                       <div className="min-w-0">
@@ -596,7 +767,11 @@ export const VocabView: React.FC<VocabViewProps> = ({
                           </span>
                         </div>
                         <div className="text-xs text-[#64748B] truncate">
-                          {enriched ? enriched.simpleDefinition : w.phonetic}
+                          {rowDefDisplay.status === 'ready'
+                            ? rowDefDisplay.text
+                            : rowDefDisplay.status === 'loading'
+                              ? 'Loading definition...'
+                              : w.phonetic}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">

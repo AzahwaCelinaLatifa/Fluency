@@ -300,17 +300,17 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
         <div>
-          <div className="text-xs font-bold text-[#64748B]">
+          <div className="text-xs font-semibold text-[#64748B]">
             Day {day.day} · {day.level}
           </div>
-          <h1 className="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1E293B]">
+          <h1 className="mt-0.5 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E293B]">
             Speaking Coach
           </h1>
         </div>
         <button
           type="button"
           onClick={handleResetChat}
-          className="self-start sm:self-auto flex items-center gap-1.5 min-h-[40px] rounded-xl border-2 border-[#E2E8F0] bg-[#FFFFFF] px-3.5 text-xs font-bold text-[#64748B] hover:text-[#1E293B] cursor-pointer"
+          className="self-start sm:self-auto flex items-center gap-1.5 min-h-[40px] rounded-xl border-2 border-[#E2E8F0] bg-[#FFFFFF] px-4 text-xs font-bold text-[#1E293B] hover:border-[#CBD5E1] active:scale-[0.97] transition cursor-pointer"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           New Chat
@@ -321,7 +321,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
         {/* Left Column: Bonus Words, Metrics & Mic Control */}
         <section className="lg:col-span-5 space-y-4">
           {/* Bonus Words */}
-          <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5">
+          <div className="rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5">
             <h2 className="font-display text-sm font-extrabold text-[#1E293B]">
               Bonus Words ({sessionBonusUsed.length}/{bonusWords.length})
             </h2>
@@ -333,7 +333,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
                     key={word}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
                       hit
-                        ? 'border-[#22C55E] bg-[#DCFCE7] text-[#166534]'
+                        ? 'border-[#16A34A] bg-[#DCFCE7] text-[#166534]'
                         : 'border-[#E2E8F0] bg-[#FAF9F6] text-[#64748B]'
                     }`}
                   >
@@ -348,31 +348,31 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
           {/* Real-time Speech Metrics */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-3 text-center">
-              <div className="font-display text-xl font-extrabold text-[#0EA5E9] tabular-nums">
+              <div className="font-display text-2xl font-extrabold text-[#1E293B] tabular-nums">
                 {displayMetrics.wpm}
               </div>
-              <div className="text-[11px] font-bold text-[#64748B]">WPM</div>
+              <div className="text-[11px] font-semibold text-[#64748B]">WPM</div>
             </div>
             <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-3 text-center">
-              <div className="font-display text-xl font-extrabold text-[#1E293B] tabular-nums">
+              <div className="font-display text-2xl font-extrabold text-[#1E293B] tabular-nums">
                 {displayMetrics.wordCount}
               </div>
-              <div className="text-[11px] font-bold text-[#64748B]">Words</div>
+              <div className="text-[11px] font-semibold text-[#64748B]">Words</div>
             </div>
             <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-3 text-center">
               <div
-                className={`font-display text-xl font-extrabold tabular-nums ${
-                  displayMetrics.fillerCount > 0 ? 'text-[#D97706]' : 'text-[#22C55E]'
+                className={`font-display text-2xl font-extrabold tabular-nums ${
+                  displayMetrics.fillerCount > 0 ? 'text-[#B45309]' : 'text-[#16A34A]'
                 }`}
               >
                 {displayMetrics.fillerCount}
               </div>
-              <div className="text-[11px] font-bold text-[#64748B]">Fillers</div>
+              <div className="text-[11px] font-semibold text-[#64748B]">Fillers</div>
             </div>
           </div>
 
           {/* Tactile Microphone Control + Editable Transcript */}
-          <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 space-y-4">
+          <div className="rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 space-y-4">
             {!speechSupported && !micWarning && (
               <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E]">
                 Mic unavailable — type below.
@@ -390,7 +390,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
             <button
               type="button"
               onClick={() => (isRecording ? stopRecording() : startRecording())}
-              className={`w-full flex items-center justify-center gap-2.5 min-h-[56px] rounded-2xl text-sm font-extrabold text-white transition active:translate-y-[4px] active:border-b-0 cursor-pointer ${
+              className={`w-full flex items-center justify-center gap-2.5 min-h-[54px] rounded-2xl text-sm font-extrabold text-white transition active:border-b-0 active:translate-y-[4px] cursor-pointer ${
                 isRecording
                   ? 'bg-[#EF4444] border-b-[4px] border-[#DC2626]'
                   : 'bg-[#0EA5E9] border-b-[4px] border-[#0284C7]'
@@ -403,7 +403,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
                 </>
               ) : (
                 <>
-                  <Mic className="h-5 w-5 stroke-[2.4]" aria-hidden="true" />
+                  <Mic className="h-5 w-5 stroke-[2.3]" aria-hidden="true" />
                   <span>Tap to Speak</span>
                 </>
               )}
@@ -420,7 +420,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
                 value={transcript}
                 onChange={(e) => setTranscript(e.target.value)}
                 placeholder="Speak or type your reply..."
-                className="w-full rounded-xl border-2 border-[#E2E8F0] bg-[#FAF9F6] p-3 text-sm font-medium text-[#1E293B] placeholder:text-[#94A3B8] focus:border-[#0EA5E9] focus:bg-[#FFFFFF] focus:outline-none"
+                className="w-full rounded-xl border-2 border-[#E2E8F0] bg-[#FAF9F6] p-3 text-sm font-medium text-[#1E293B] placeholder:text-[#94A3B8] focus:border-[#16A34A] focus:bg-[#FFFFFF] focus:outline-none"
               />
             </div>
 
@@ -449,7 +449,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
               type="button"
               onClick={handleSend}
               disabled={sending}
-              className="w-full flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-[#22C55E] border-b-[3px] border-[#16A34A] text-sm font-extrabold text-white active:border-b-0 active:translate-y-[3px] disabled:opacity-60 transition cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-[#22C55E] border-b-[4px] border-[#16A34A] text-sm font-extrabold text-white active:border-b-0 active:translate-y-[4px] disabled:opacity-60 transition cursor-pointer"
             >
               {sending ? (
                 <>
@@ -458,7 +458,7 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
+                  <Send className="h-4 w-4 stroke-[2.3]" aria-hidden="true" />
                   <span>Send to Coach</span>
                 </>
               )}
@@ -468,12 +468,12 @@ export const SpeakView: React.FC<SpeakViewProps> = ({
 
         {/* Right Column: Conversational Tutor History */}
         <section className="lg:col-span-7">
-          <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 min-h-[420px] flex flex-col">
+          <div className="rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 min-h-[420px] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <h2 className="font-display text-base font-extrabold text-[#1E293B]">
                 Conversation
               </h2>
-              <span className="text-xs font-bold text-[#64748B] tabular-nums">
+              <span className="text-xs font-semibold text-[#64748B] tabular-nums">
                 {messages.length} {messages.length === 1 ? 'message' : 'messages'}
               </span>
             </div>

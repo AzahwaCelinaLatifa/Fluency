@@ -2,6 +2,7 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-serif: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-body: "Nunito", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --color-cream: #FAF9F6;
   --color-emerald-brand: #22C55E;

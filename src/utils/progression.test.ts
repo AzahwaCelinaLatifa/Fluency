@@ -14,8 +14,13 @@ import {
   buildDemoEnrichmentMap,
   buildPixabayProxyUrl,
   buildWikimediaSearchUrl,
+  cleanDefinitionCacheObject,
+  DEF_CACHE_KEY,
+  DICTIONARY_TIMEOUT_MS,
   ENRICHMENT_CACHE_KEY,
+  extractDictionaryDefinition,
   extractWikimediaThumbUrl,
+  getCardDefinitionDisplay,
   getMissingWordsForDay,
   sanitizeEnrichmentItem,
   sanitizeIconName,
@@ -23,6 +28,7 @@ import {
 } from './vocabEnrichment';
 import {
   buildShadowDeck,
+  cleanShadowSentence,
   compareShadowTranscript,
   detectSentenceTense,
   recordShadowCompletion,
@@ -324,4 +330,141 @@ test('shadow deck extracts active day examples, classifies 5 core tenses, and co
   const p3 = recordShadowCompletion(p2, 's1', 60, '2026-12-28');
   assert.deepEqual(p3.completedIds, ['s1']);
   assert.equal(p3.bestScores.s1, 90);
+});
+
+test('cleanShadowSentence strips dictionary glosses, brackets, and stray equals signs', () => {
+  assert.equal(
+    cleanShadowSentence("Brown doesn't suit you (= brown clothes do not)."),
+    "Brown doesn't suit you."
+  );
+  assert.equal(
+    cleanShadowSentence('That movie was awesome (informal) [spoken] = really great !'),
+    'That movie was awesome really great!'
+  );
+  assert.equal(
+    cleanShadowSentence('  We   arrived   early  (before noon) ,  ready to work.  '),
+    'We arrived early, ready to work.'
+  );
+
+  // Comparison also strips dictionary glosses before scoring
+  const diff = compareShadowTranscript(
+    "Brown doesn't suit you (= brown clothes do not).",
+    "brown doesn't suit you"
+  );
+  assert.equal(diff.totalCount, 4);
+  assert.equal(diff.matchedCount, 4);
+  assert.equal(diff.accuracyPercent, 100);
+
+  // Deck builder strips glosses from vocab examples
+  const syntheticDeck = buildShadowDeck(
+    {
+      day: 999,
+      level: 'A1',
+      title: 'Test',
+      subtitleId: '',
+      scenarioPrompt: '',
+      speakingStarter: '',
+      iconName: 'BookOpen',
+      words: [
+        {
+          id: 't1',
+          word: 'suit',
+          type: 'verb',
+          cefr: 'A1',
+          phonetic: '/suːt/',
+          example: "Brown doesn't suit you (= brown clothes do not).",
+        },
+      ],
+    },
+    {},
+    0
+  );
+  assert.equal(syntheticDeck[0].text, "Brown doesn't suit you.");
+});
+
+test('fluency_def_cache strips empty/null/undefined entries, enforces 8000ms timeout, and never leaves definitions blank', () => {
+  assert.equal(DEF_CACHE_KEY, 'fluency_def_cache');
+  assert.equal(DICTIONARY_TIMEOUT_MS, 8000);
+
+  const { cleaned, removedCount } = cleanDefinitionCacheObject({
+    emptyStr: '',
+    wsStr: '   ',
+    nullVal: null,
+    undefVal: undefined,
+    nullStr: 'null',
+    emptyObj: { word: 'emptyObj', definition: '   ', partOfSpeech: 'noun' },
+    placeholderObj: {
+      word: 'test',
+      definition: 'A common English noun used at CEFR A1 level.',
+      partOfSpeech: 'noun',
+    },
+    About: {
+      word: 'about',
+      definition: 'On the subject of; concerning.',
+      partOfSpeech: 'preposition',
+    },
+    apple: 'A round crisp fruit.',
+  });
+
+  assert.equal(removedCount, 7);
+  assert.deepEqual(Object.keys(cleaned).sort(), ['about', 'apple']);
+  assert.equal(cleaned.about.definition, 'On the subject of; concerning.');
+  assert.equal(cleaned.apple.definition, 'A round crisp fruit.');
+
+  const sampleWord = {
+    id: 'w1',
+    word: 'about',
+    type: 'preposition',
+    cefr: 'A1' as const,
+    phonetic: '/əˈbaʊt/',
+    example: 'Tell me about your day.',
+  };
+
+  const extracted = extractDictionaryDefinition(
+    [
+      {
+        meanings: [
+          {
+            partOfSpeech: 'adverb',
+            definitions: [{ definition: 'Approximately.' }],
+          },
+          {
+            partOfSpeech: 'preposition',
+            synonyms: ['regarding', 'concerning'],
+            definitions: [
+              {
+                definition: 'On the subject of; concerning.',
+                example: 'We talked about the plan.',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    sampleWord
+  );
+  assert.ok(extracted);
+  assert.equal(extracted.partOfSpeech, 'preposition');
+  assert.equal(extracted.definition, 'On the subject of; concerning.');
+  assert.deepEqual(extracted.synonyms, ['regarding', 'concerning']);
+
+  // Ready state uses dictionary definition
+  assert.deepEqual(getCardDefinitionDisplay(sampleWord, extracted, undefined, false), {
+    text: 'On the subject of; concerning.',
+    partOfSpeech: 'preposition',
+    status: 'ready',
+  });
+
+  // Loading state displays subtle loading label
+  assert.deepEqual(getCardDefinitionDisplay(sampleWord, undefined, undefined, true), {
+    text: 'Loading definition...',
+    partOfSpeech: 'preposition',
+    status: 'loading',
+  });
+
+  // Failure fallback displays partOfSpeech + exampleEn context, never blank
+  const fallback = getCardDefinitionDisplay(sampleWord, undefined, undefined, false);
+  assert.equal(fallback.status, 'fallback');
+  assert.ok(fallback.text.includes('preposition'));
+  assert.ok(fallback.text.includes('Tell me about your day.'));
 });

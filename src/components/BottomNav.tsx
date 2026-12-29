@@ -34,14 +34,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
               type="button"
               onClick={() => onSelectTab(key)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0EA5E9] ${
-                active ? 'text-[#0EA5E9]' : 'text-[#64748B] hover:text-[#1E293B]'
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#16A34A] ${
+                active ? 'text-[#16A34A]' : 'text-[#64748B] hover:text-[#1E293B]'
               }`}
             >
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 left-2.5 right-2.5 h-[3px] rounded-b bg-[#0EA5E9]"
+                  className="absolute top-0 left-2.5 right-2.5 h-[3px] rounded-b bg-[#16A34A]"
                 />
               )}
               <Icon className="h-[20px] w-[20px] stroke-[2.2]" aria-hidden="true" />

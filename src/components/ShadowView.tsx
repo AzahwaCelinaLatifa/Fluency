@@ -19,6 +19,7 @@ import {
 } from '../types';
 import {
   buildShadowDeck,
+  cleanShadowSentence,
   compareShadowTranscript,
   isWordTarget,
   loadShadowProgress,
@@ -72,13 +73,13 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
   }, [fullDeck, tenseFilter]);
 
   const currentSentence = filteredDeck[currentIndex] ?? filteredDeck[0] ?? null;
+  const cleanActiveText = currentSentence ? cleanShadowSentence(currentSentence.text) : '';
 
   const completedSet = useMemo(
     () => new Set(shadowProgress.completedIds),
     [shadowProgress.completedIds]
   );
 
-  // Reset attempt state when switching sentence, tense filter, or day
   useEffect(() => {
     setCurrentIndex(0);
   }, [tenseFilter, day.day]);
@@ -95,7 +96,6 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
     latestTranscriptRef.current = '';
   }, [currentSentence?.id]);
 
-  // Clean up native speech APIs on unmount
   useEffect(() => {
     return () => {
       stopSpeaking();
@@ -104,7 +104,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
   }, []);
 
   const handlePlayPause = () => {
-    if (!currentSentence || !audioSupported) return;
+    if (!currentSentence || !audioSupported || !cleanActiveText) return;
 
     if (playbackState === 'playing') {
       pauseSpeaking();
@@ -118,7 +118,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
       return;
     }
 
-    speakUSWithCallbacks(currentSentence.text, {
+    speakUSWithCallbacks(cleanActiveText, {
       rate: speed,
       onStart: (voiceName) => {
         setActiveVoiceName(voiceName);
@@ -131,9 +131,9 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
 
   const handleSpeedChange = (nextSpeed: 0.75 | 1.0) => {
     setSpeed(nextSpeed);
-    if (playbackState !== 'idle' && currentSentence) {
+    if (playbackState !== 'idle' && cleanActiveText) {
       stopSpeaking();
-      speakUSWithCallbacks(currentSentence.text, {
+      speakUSWithCallbacks(cleanActiveText, {
         rate: nextSpeed,
         onStart: (voiceName) => {
           setActiveVoiceName(voiceName);
@@ -146,12 +146,12 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
   };
 
   const evaluateAttempt = (transcript: string) => {
-    if (!currentSentence) return;
+    if (!currentSentence || !cleanActiveText) return;
     const clean = transcript.trim();
     if (!clean) return;
     setSpokenText(clean);
     const result = compareShadowTranscript(
-      currentSentence.text,
+      cleanActiveText,
       clean,
       currentSentence.targetWords
     );
@@ -260,7 +260,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
     return 'border-[#FCA5A5] bg-[#FEF2F2] text-[#DC2626]';
   };
 
-  const sentenceTokens = currentSentence ? currentSentence.text.split(/\s+/).filter(Boolean) : [];
+  const sentenceTokens = cleanActiveText ? cleanActiveText.split(/\s+/).filter(Boolean) : [];
   const todayCompletedCount = shadowProgress.completedIds.length;
 
   return (
@@ -298,7 +298,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
               onClick={() => setTenseFilter(opt.key)}
               className={`shrink-0 min-h-[36px] rounded-xl px-3.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-[#0EA5E9] border-b-[2px] border-[#0284C7] text-white'
+                  ? 'bg-[#16A34A] border-b-[2px] border-[#15803D] text-white'
                   : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B] hover:text-[#1E293B]'
               }`}
             >
@@ -361,7 +361,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
                           key={`${token}-${idx}`}
                           className={`inline-block mx-1 ${
                             target
-                              ? 'rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] px-1.5 text-[#0284C7]'
+                              ? 'rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] px-1.5 text-[#16A34A]'
                               : ''
                           }`}
                         >
@@ -380,7 +380,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
                   {currentSentence.targetWords.slice(0, 4).map((tw) => (
                     <span
                       key={tw}
-                      className="rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-0.5 text-xs font-bold text-[#0284C7]"
+                      className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-xs font-bold text-[#16A34A]"
                     >
                       {tw}
                     </span>
@@ -394,7 +394,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
                   type="button"
                   onClick={handlePlayPause}
                   disabled={!audioSupported}
-                  className="inline-flex items-center justify-center gap-2 min-h-[46px] rounded-2xl border-2 border-[#0EA5E9] border-b-[4px] border-b-[#0284C7] bg-[#F0F9FF] px-5 text-sm font-extrabold text-[#0284C7] active:border-b-2 active:translate-y-0.5 disabled:opacity-50 transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[46px] rounded-2xl border-2 border-[#16A34A] border-b-[4px] border-b-[#15803D] bg-[#F0FDF4] px-5 text-sm font-extrabold text-[#16A34A] active:border-b-2 active:translate-y-0.5 disabled:opacity-50 transition cursor-pointer"
                 >
                   {playbackState === 'playing' ? (
                     <>
@@ -454,7 +454,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
                   className={`flex items-center justify-center gap-2.5 w-full sm:w-auto sm:min-w-[240px] min-h-[54px] rounded-2xl px-7 text-sm font-extrabold text-white transition cursor-pointer active:translate-y-[3px] active:border-b-0 ${
                     isRecording
                       ? 'bg-[#EF4444] border-b-[4px] border-[#DC2626]'
-                      : 'bg-[#22C55E] border-b-[4px] border-[#16A34A]'
+                      : 'bg-[#16A34A] border-b-[4px] border-[#15803D]'
                   }`}
                 >
                   {isRecording ? (
@@ -507,7 +507,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
                 <button
                   type="button"
                   onClick={handleNextSentence}
-                  className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[46px] rounded-xl bg-[#0EA5E9] border-b-[3px] border-[#0284C7] px-3 sm:px-4 text-[13px] sm:text-sm font-extrabold text-white whitespace-nowrap active:border-b-0 active:translate-y-[3px] transition cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[46px] rounded-xl bg-[#16A34A] border-b-[3px] border-[#15803D] px-3 sm:px-4 text-[13px] sm:text-sm font-extrabold text-white whitespace-nowrap active:border-b-0 active:translate-y-[3px] transition cursor-pointer"
                 >
                   <span>Next Sentence</span>
                   <ArrowRight className="h-4 w-4 shrink-0 stroke-[2.6]" aria-hidden="true" />
@@ -529,6 +529,7 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
               </div>
               <ul className="divide-y divide-[#E2E8F0] max-h-[460px] overflow-y-auto pr-1">
                 {filteredDeck.map((item, idx) => {
+                  const displayLine = cleanShadowSentence(item.text);
                   const isActive = idx === currentIndex;
                   const best = shadowProgress.bestScores[item.id];
                   const done = completedSet.has(item.id);
@@ -538,16 +539,16 @@ export const ShadowView: React.FC<ShadowViewProps> = ({ day, onSentencePracticed
                         type="button"
                         onClick={() => setCurrentIndex(idx)}
                         className={`w-full flex items-start justify-between gap-3 py-3 px-2 rounded-xl text-left transition cursor-pointer ${
-                          isActive ? 'bg-[#F0F9FF]' : 'hover:bg-[#FAF9F6]'
+                          isActive ? 'bg-[#F0FDF4]' : 'hover:bg-[#FAF9F6]'
                         }`}
                       >
                         <div className="min-w-0">
                           <p
                             className={`text-sm font-bold leading-snug ${
-                              isActive ? 'text-[#0284C7]' : 'text-[#1E293B]'
+                              isActive ? 'text-[#16A34A]' : 'text-[#1E293B]'
                             }`}
                           >
-                            {item.text}
+                            {displayLine}
                           </p>
                           <div className="mt-1 text-[11px] font-semibold text-[#64748B]">
                             {TENSE_LABELS[item.tense]}

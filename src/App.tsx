@@ -3,7 +3,7 @@ import { AlertCircle, Loader2, RotateCcw } from 'lucide-react';
 import { GRAMMAR_MODULES } from './data/grammarModules';
 import { TabKey, TenseMasteryStat, UserProgress, VocabDay } from './types';
 import { loadOxfordDataset } from './utils/oxfordParser';
-import { getCurrentCEFRLevel, isLevelUnlocked, recordXPAndActivity } from './utils/progression';
+import { getCurrentCEFRLevel, getTodayISO, isLevelUnlocked, recordXPAndActivity } from './utils/progression';
 import { clearProgress, loadProgress, saveProgress } from './utils/storage';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
@@ -114,7 +114,7 @@ export default function App() {
         masteredWordIds: nextMastered,
         reviewWordIds: nextReview,
       };
-      return recordXPAndActivity(updated, alreadyMastered ? 0 : 10);
+      return recordXPAndActivity(updated, alreadyMastered ? 0 : 10, getTodayISO(), alreadyMastered ? undefined : 'vocab');
     });
   };
 
@@ -140,7 +140,7 @@ export default function App() {
           ? prev.completedSentenceDays
           : [...prev.completedSentenceDays, dayNumber],
       };
-      return recordXPAndActivity(updated, xpBonus);
+      return recordXPAndActivity(updated, xpBonus, getTodayISO(), 'vocab');
     });
   };
 
@@ -169,17 +169,17 @@ export default function App() {
         dailyGrammarAttempt: payload.attempt,
         seenGrammarQuestionIds: payload.seenIds,
       };
-      return recordXPAndActivity(updated, payload.xpDelta);
+      return recordXPAndActivity(updated, payload.xpDelta, payload.dateISO, 'grammar');
     });
   };
 
   const handleSpeakingTurnComplete = () => {
-    setProgress((prev) => recordXPAndActivity(prev, 15));
+    setProgress((prev) => recordXPAndActivity(prev, 15, getTodayISO(), 'speak'));
   };
 
   const handleShadowPracticed = (accuracyPercent: number) => {
     const xp = accuracyPercent >= 80 ? 10 : 5;
-    setProgress((prev) => recordXPAndActivity(prev, xp));
+    setProgress((prev) => recordXPAndActivity(prev, xp, getTodayISO(), 'shadow'));
   };
 
   const handleToggleDemoMode = (enabled: boolean) => {
@@ -215,7 +215,7 @@ export default function App() {
           />
         ) : loadingDataset ? (
           <div className="mx-auto max-w-md px-4 py-20 text-center">
-            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#0EA5E9]" aria-hidden="true" />
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#16A34A]" aria-hidden="true" />
             <p className="mt-3 text-sm font-bold text-[#64748B]">Loading vocabulary...</p>
           </div>
         ) : datasetError || !activeDayObj ? (
@@ -227,7 +227,7 @@ export default function App() {
             <button
               type="button"
               onClick={fetchDataset}
-              className="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded-xl bg-[#0EA5E9] border-b-[3px] border-[#0284C7] px-5 text-sm font-extrabold text-white cursor-pointer"
+              className="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded-xl bg-[#22C55E] border-b-[3px] border-[#16A34A] px-5 text-sm font-extrabold text-white cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Retry
@@ -239,12 +239,17 @@ export default function App() {
               <PathView
                 days={days}
                 activeDay={activeDayObj.day}
+                streak={progress.streak}
+                xp={progress.xp}
+                dailyActivityLog={progress.dailyActivityLog ?? {}}
+                dailyGrammarDate={progress.dailyGrammarDate}
                 masteredWordIds={progress.masteredWordIds}
                 completedSentenceDays={progress.completedSentenceDays}
                 grammarMasteredCount={grammarMasteredCount}
                 totalGrammarModules={GRAMMAR_MODULES.length}
                 onSelectDay={handleSelectDay}
                 onOpenDayTab={handleOpenDayTab}
+                onSelectTab={setActiveTab}
               />
             )}
 

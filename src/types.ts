@@ -36,6 +36,7 @@ export interface VocabWord {
 
 export interface VocabEnrichment {
   word: string;
+  definition?: string;
   simpleDefinition: string;
   visualCue: string;
   iconName: string;
@@ -43,6 +44,14 @@ export interface VocabEnrichment {
   imageUrl?: string | null;
   exampleEn: string;
   synonyms: string[];
+}
+
+export interface DefinitionCacheEntry {
+  word: string;
+  definition: string;
+  partOfSpeech: string;
+  exampleEn?: string;
+  synonyms?: string[];
 }
 
 export interface VocabDay {
@@ -152,6 +161,14 @@ export interface CoachMessage {
   timestamp: string;
 }
 
+export interface DailyActivityEntry {
+  xp: number;
+  vocab: number;
+  grammar: number;
+  shadow: number;
+  speak: number;
+}
+
 export interface UserProgress {
   activeDay: number;
   masteredWordIds: string[];
@@ -166,6 +183,7 @@ export interface UserProgress {
   streak: number;
   lastActiveDate: string | null;
   demoMode: boolean;
+  dailyActivityLog?: Record<string, DailyActivityEntry>;
 }
 
 export type ShadowTenseFilter =

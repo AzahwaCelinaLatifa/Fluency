@@ -1,4 +1,4 @@
-import { GrammarTier, TenseMasteryStat, UserProgress } from '../types';
+import { DailyActivityEntry, GrammarTier, TenseMasteryStat, UserProgress } from '../types';
 import { getTodayISO } from './progression';
 
 export const STORAGE_KEY = 'fluencyos_progress_v1';
@@ -20,6 +20,7 @@ export function createDefaultProgress(): UserProgress {
     streak: 1,
     lastActiveDate: getTodayISO(),
     demoMode: false,
+    dailyActivityLog: {},
   };
 }
 
@@ -37,6 +38,26 @@ function sanitizeGrammarStats(raw: unknown): Record<string, TenseMasteryStat> {
       total,
       tier,
       lastScore: typeof stat.lastScore === 'number' ? stat.lastScore : undefined,
+    };
+  }
+  return result;
+}
+
+function sanitizeDailyActivityLog(raw: unknown): Record<string, DailyActivityEntry> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, DailyActivityEntry> = {};
+  const entries = Object.entries(raw as Record<string, unknown>).slice(-60);
+  for (const [dateKey, val] of entries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !val || typeof val !== 'object') continue;
+    const item = val as Partial<DailyActivityEntry>;
+    const cleanNum = (n: unknown) =>
+      typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    result[dateKey] = {
+      xp: cleanNum(item.xp),
+      vocab: cleanNum(item.vocab),
+      grammar: cleanNum(item.grammar),
+      shadow: cleanNum(item.shadow),
+      speak: cleanNum(item.speak),
     };
   }
   return result;
@@ -80,6 +101,7 @@ export function loadProgress(): UserProgress {
       streak: typeof parsed.streak === 'number' && parsed.streak >= 1 ? parsed.streak : 1,
       lastActiveDate: typeof parsed.lastActiveDate === 'string' ? parsed.lastActiveDate : fallback.lastActiveDate,
       demoMode: Boolean(parsed.demoMode),
+      dailyActivityLog: sanitizeDailyActivityLog(parsed.dailyActivityLog),
     };
   } catch {
     return fallback;

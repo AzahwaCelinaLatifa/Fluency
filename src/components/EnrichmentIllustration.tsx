@@ -260,7 +260,7 @@ export const EnrichmentIllustration: React.FC<EnrichmentIllustrationProps> = ({
 
   if (failed && !fetching) {
     return (
-      <div className="flex w-full h-44 shrink-0 flex-col items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] px-4">
+      <div className="flex w-full h-36 sm:h-44 shrink-0 flex-col items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] px-4">
         <div className="flex items-center gap-3">
           <div
             className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]"
@@ -284,7 +284,7 @@ export const EnrichmentIllustration: React.FC<EnrichmentIllustrationProps> = ({
   return (
     <div
       data-photo-stage={sourceStage}
-      className="relative w-full h-44 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FAF9F6]"
+      className="relative w-full h-36 sm:h-44 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FAF9F6]"
     >
       {(fetching || !imgLoaded) && (
         <div

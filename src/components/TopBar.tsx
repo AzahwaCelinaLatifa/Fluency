@@ -31,7 +31,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('path')}
-          className="font-display text-lg font-extrabold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5E9] rounded"
+          className="font-display text-lg font-extrabold tracking-tight text-[#1E293B] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] rounded"
         >
           Fluency
         </button>
@@ -44,15 +44,15 @@ export const TopBar: React.FC<TopBarProps> = ({
                 key={tab.key}
                 type="button"
                 onClick={() => onSelectTab(tab.key)}
-                className={`relative h-14 px-1 text-sm font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5E9] ${
-                  active ? 'text-[#0EA5E9]' : 'text-[#64748B] hover:text-[#1E293B]'
+                className={`relative h-14 px-1 text-sm font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] ${
+                  active ? 'text-[#16A34A]' : 'text-[#64748B] hover:text-[#1E293B]'
                 }`}
               >
                 {tab.label}
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#0EA5E9] rounded-t"
+                    className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#16A34A] rounded-t"
                   />
                 )}
               </button>
@@ -72,7 +72,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
 
           <span
-            className="inline-flex items-center justify-center rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-0.5 text-xs font-extrabold text-[#0284C7] tracking-tight whitespace-nowrap"
+            className="inline-flex items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-xs font-extrabold text-[#16A34A] tracking-tight whitespace-nowrap"
             aria-label={`Current CEFR level ${cefrLevel}`}
           >
             {cefrLevel}
@@ -82,7 +82,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenSettings}
             aria-label="Open settings"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] text-[#1E293B] hover:border-[#CBD5E1] active:translate-y-0.5 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0EA5E9]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] text-[#1E293B] hover:border-[#CBD5E1] active:translate-y-0.5 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A]"
           >
             <Settings className="h-[17px] w-[17px] stroke-[2.1]" aria-hidden="true" />
           </button>

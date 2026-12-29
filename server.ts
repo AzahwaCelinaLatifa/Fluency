@@ -242,13 +242,16 @@ async function startServer() {
               .slice(0, 2)
           : [];
 
+        const safeDefinition =
+          typeof match.simpleDefinition === 'string' && match.simpleDefinition.trim()
+            ? match.simpleDefinition.trim().slice(0, 140)
+            : `A common ${orig.type} used in everyday English.`;
+
         return {
           id: orig.id,
           word: orig.word,
-          simpleDefinition:
-            typeof match.simpleDefinition === 'string' && match.simpleDefinition.trim()
-              ? match.simpleDefinition.trim().slice(0, 140)
-              : `A common ${orig.type} used in everyday English.`,
+          definition: safeDefinition,
+          simpleDefinition: safeDefinition,
           visualCue:
             typeof match.visualCue === 'string' && match.visualCue.trim()
               ? match.visualCue.trim().slice(0, 160)

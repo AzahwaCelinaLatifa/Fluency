@@ -1,5 +1,6 @@
 import {
   CEFRLevel,
+  DailyActivityEntry,
   SentenceFeedbackItem,
   SentenceSubmissionItem,
   SpeechMetrics,
@@ -121,18 +122,84 @@ export function updateStreakForActivity(
   return { streak: 1, lastActiveDate: todayISO };
 }
 
+export type ActivityPillar = 'vocab' | 'grammar' | 'shadow' | 'speak';
+
 export function recordXPAndActivity(
   progress: UserProgress,
   xpDelta: number,
-  todayISO: string = getTodayISO()
+  todayISO: string = getTodayISO(),
+  pillar?: ActivityPillar
 ): UserProgress {
   const streakUpdate = updateStreakForActivity(progress.streak, progress.lastActiveDate, todayISO);
+  const existingLog = progress.dailyActivityLog ?? {};
+  const todayEntry: DailyActivityEntry = existingLog[todayISO] ?? {
+    xp: 0,
+    vocab: 0,
+    grammar: 0,
+    shadow: 0,
+    speak: 0,
+  };
+  const nextEntry: DailyActivityEntry = {
+    xp: todayEntry.xp + Math.max(0, xpDelta),
+    vocab: todayEntry.vocab + (pillar === 'vocab' ? 1 : 0),
+    grammar: todayEntry.grammar + (pillar === 'grammar' ? 1 : 0),
+    shadow: todayEntry.shadow + (pillar === 'shadow' ? 1 : 0),
+    speak: todayEntry.speak + (pillar === 'speak' ? 1 : 0),
+  };
   return {
     ...progress,
     xp: Math.max(0, progress.xp + xpDelta),
     streak: streakUpdate.streak,
     lastActiveDate: streakUpdate.lastActiveDate,
+    dailyActivityLog: {
+      ...existingLog,
+      [todayISO]: nextEntry,
+    },
   };
+}
+
+export interface WeeklyBarPoint {
+  dateISO: string;
+  label: string;
+  xp: number;
+  isToday: boolean;
+  active: boolean;
+}
+
+export function getWeeklyActivityBars(
+  dailyActivityLog: Record<string, DailyActivityEntry> = {},
+  todayShadowCount = 0,
+  todayISO: string = getTodayISO()
+): WeeklyBarPoint[] {
+  const anchor = new Date(`${todayISO}T12:00:00`);
+  const dayOfWeek = anchor.getDay(); // 0=Sun, 1=Mon, ...
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(anchor);
+  monday.setDate(anchor.getDate() + mondayOffset);
+  const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  return labels.map((label, idx) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + idx);
+    const iso = getTodayISO(d);
+    const entry = dailyActivityLog[iso];
+    const isToday = iso === todayISO;
+    const baseXp = entry?.xp ?? 0;
+    const effectiveXp = isToday ? Math.max(baseXp, todayShadowCount * 5) : baseXp;
+    const totalActions =
+      (entry?.vocab ?? 0) +
+      (entry?.grammar ?? 0) +
+      (entry?.shadow ?? 0) +
+      (entry?.speak ?? 0) +
+      (isToday ? todayShadowCount : 0);
+    return {
+      dateISO: iso,
+      label,
+      xp: effectiveXp,
+      isToday,
+      active: effectiveXp > 0 || totalActions > 0,
+    };
+  });
 }
 
 export function getLevelGoalXP(xp: number): {

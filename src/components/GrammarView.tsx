@@ -194,7 +194,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
           </span>
         </div>
 
-        <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-7">
+        <div className="rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-7">
           {quizFinished ? (
             <div className="text-center space-y-5">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#DCFCE7] text-[#16A34A]">
@@ -202,25 +202,25 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
               </div>
 
               <div>
-                <h1 className="font-display text-2xl font-extrabold text-[#1E293B]">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E293B]">
                   {scorePct >= 80 ? 'Great Accuracy' : 'Session Complete'}
                 </h1>
-                <div className="mt-2 font-display text-4xl font-extrabold text-[#22C55E] tabular-nums">
+                <div className="mt-2 font-display text-4xl sm:text-5xl font-extrabold text-[#16A34A] tabular-nums">
                   {correctCount}/{total}
                 </div>
-                <div className="text-xs font-bold text-[#64748B] tabular-nums mt-1">
+                <div className="text-xs font-semibold text-[#64748B] tabular-nums mt-1">
                   {scorePct}% accuracy
                 </div>
               </div>
 
               {promotedList.length > 0 && (
-                <div className="rounded-xl border-2 border-[#BBF7D0] bg-[#F0FDF4] p-3.5 text-left space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#16A34A]">
+                <div className="rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5 text-left space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#16A34A]">
                     <TrendingUp className="h-4 w-4" aria-hidden="true" />
                     <span>Difficulty Level Up</span>
                   </div>
                   {promotedList.map((p) => (
-                    <div key={p.tenseId} className="text-xs font-bold text-[#14532D]">
+                    <div key={p.tenseId} className="text-xs font-semibold text-[#14532D]">
                       {getModuleTitle(p.tenseId)} → {getTierLabel(p.newTier)}
                     </div>
                   ))}
@@ -235,7 +235,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                       ? startDailyMix()
                       : startSingleTenseQuiz(activeModule)
                   }
-                  className="flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-[#22C55E] border-b-[3px] border-[#16A34A] px-5 text-sm font-extrabold text-white active:border-b-0 active:translate-y-[3px] transition cursor-pointer"
+                  className="flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-[#22C55E] border-b-[4px] border-[#16A34A] px-5 text-sm font-extrabold text-white active:border-b-0 active:translate-y-[4px] transition cursor-pointer"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>{activeQuiz.mode === 'daily' ? 'Next Daily Mix' : 'Practice Again'}</span>
@@ -243,7 +243,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 <button
                   type="button"
                   onClick={closeQuiz}
-                  className="min-h-[48px] rounded-xl border-2 border-[#E2E8F0] border-b-[3px] bg-[#FAF9F6] px-5 text-sm font-bold text-[#1E293B] cursor-pointer"
+                  className="min-h-[48px] rounded-2xl border-2 border-[#E2E8F0] bg-[#FAF9F6] px-5 text-sm font-bold text-[#1E293B] cursor-pointer"
                 >
                   Back to Grammar
                 </button>
@@ -340,20 +340,20 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-6 lg:py-8">
-      {/* Daily Grammar Practice Hero Bar */}
+      {/* Daily Grammar Practice Bar */}
       <div className="mb-6 rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#1E293B]">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E293B]">
             Daily Grammar Practice
           </h1>
-          <div className="mt-1 text-xs font-bold text-[#64748B] tabular-nums">
+          <div className="mt-1 text-xs font-semibold text-[#64748B] tabular-nums">
             5 core tenses · {todayISO} · Set #{nextAttempt}
           </div>
         </div>
         <button
           type="button"
           onClick={startDailyMix}
-          className="inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-[#22C55E] border-b-[3px] border-[#16A34A] px-6 text-sm font-extrabold text-white active:border-b-0 active:translate-y-[3px] transition whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-[#16A34A] border-b-[3px] border-[#15803D] px-6 text-sm font-extrabold text-white active:border-b-0 active:translate-y-[3px] transition whitespace-nowrap cursor-pointer"
         >
           <Play className="h-4 w-4 fill-current" aria-hidden="true" />
           <span>Start Daily Mix</span>
@@ -377,10 +377,10 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                   setSelectedId(mod.id);
                   setMobileDetailOpen(true);
                 }}
-                className={`w-full text-left rounded-2xl border-2 p-4 transition cursor-pointer ${
+                className={`w-full text-left rounded-2xl border-2 p-4 transition active:scale-[0.985] cursor-pointer ${
                   isSelected
-                    ? 'border-[#0EA5E9] border-b-[3px] border-b-[#0284C7] bg-[#FFFFFF]'
-                    : 'border-[#E2E8F0] border-b-[3px] bg-[#FFFFFF] hover:border-[#CBD5E1]'
+                    ? 'border-[#16A34A] bg-[#F0FDF4]'
+                    : 'border-[#E2E8F0] bg-[#FFFFFF] hover:border-[#CBD5E1]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -391,7 +391,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                     <div className="text-xs font-medium text-[#64748B]">{mod.titleId}</div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${getTierBadgeStyle(
+                    className={`shrink-0 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${getTierBadgeStyle(
                       tier
                     )}`}
                   >
@@ -403,13 +403,13 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
                 <div className="mt-3 flex items-center gap-2.5">
                   <div className="h-2 flex-1 rounded-full bg-[#E2E8F0] overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-[width] duration-300 ${
-                        accuracy >= 80 ? 'bg-[#22C55E]' : 'bg-[#0EA5E9]'
+                      className={`h-full rounded-full transition-[width] duration-500 ${
+                        accuracy >= 80 ? 'bg-[#16A34A]' : 'bg-[#0EA5E9]'
                       }`}
                       style={{ width: `${accuracy}%` }}
                     />
                   </div>
-                  <span className="text-xs font-extrabold text-[#1E293B] tabular-nums w-9 text-right">
+                  <span className="text-xs font-bold text-[#1E293B] tabular-nums w-9 text-right">
                     {accuracy}%
                   </span>
                 </div>
@@ -423,24 +423,24 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
           <button
             type="button"
             onClick={() => setMobileDetailOpen(false)}
-            className="lg:hidden mb-4 flex items-center gap-1.5 text-sm font-bold text-[#0EA5E9] cursor-pointer"
+            className="lg:hidden mb-4 flex items-center gap-1.5 text-sm font-bold text-[#16A34A] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             All Tenses
           </button>
 
-          <div className="rounded-2xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-6 space-y-6">
+          <div className="rounded-3xl border-2 border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-6 space-y-6">
             <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
               <div>
                 <h2 className="font-display text-2xl font-extrabold text-[#1E293B]">
                   {activeModule.title}
                 </h2>
-                <div className="text-xs font-semibold text-[#64748B] mt-0.5">
+                <div className="text-xs font-medium text-[#64748B] mt-0.5">
                   {activeModule.titleId}
                 </div>
               </div>
               <span
-                className={`rounded-md border px-2.5 py-1 text-xs font-extrabold ${getTierBadgeStyle(
+                className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${getTierBadgeStyle(
                   grammarStats[activeModule.id]?.tier ?? 'easy'
                 )}`}
               >
@@ -516,7 +516,7 @@ export const GrammarView: React.FC<GrammarViewProps> = ({
             <button
               type="button"
               onClick={() => startSingleTenseQuiz(activeModule)}
-              className="w-full flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-[#0EA5E9] border-b-[3px] border-[#0284C7] text-sm font-extrabold text-white active:border-b-0 active:translate-y-[3px] transition cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-[#22C55E] border-b-[4px] border-[#16A34A] text-sm font-extrabold text-white active:border-b-0 active:translate-y-[4px] transition cursor-pointer"
             >
               <span>Practice {activeModule.title}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
